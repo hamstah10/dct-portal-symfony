@@ -107,6 +107,16 @@ final class PortalAboService
         ];
     }
 
+    /** @return list<Abo> aktive Abos (bestätigt, nicht abgelaufen), älteste zuerst */
+    public function activeAbos(Kunde $customer): array
+    {
+        $now = new \DateTimeImmutable();
+        $abos = array_values(array_filter($this->abos($customer), static fn (Abo $abo) => $abo->getStatus() === self::STATUS_ACTIVE && ($abo->getEndDatum() === null || $abo->getEndDatum() > $now)));
+        usort($abos, static fn (Abo $a, Abo $b) => $a->getId() <=> $b->getId());
+
+        return $abos;
+    }
+
     public function hasActiveAccess(Kunde $customer): bool
     {
         return $this->access($customer)['status'] === 'active';
@@ -155,7 +165,7 @@ final class PortalAboService
         $this->entityManager->flush();
 
         $this->invoiceService->createForAbo($abo);
-        $this->widgetService->ensureForBooking($customer);
+        $this->widgetService->ensureForAbo($abo);
 
         return [201, $this->booking($abo)];
     }

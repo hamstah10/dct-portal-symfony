@@ -61,3 +61,8 @@ main{padding:20px 16px 0;gap:20px}.layout,.checkout,.login-grid{grid-template-co
 .snippet pre{margin:0;padding:12px;overflow:auto;white-space:pre-wrap;word-break:break-all;color:var(--sub)}
 .link-btn{background:none;border:0;padding:0;color:var(--red-hover);font:700 13px var(--display);text-transform:uppercase;letter-spacing:.04em}.link-btn:hover{color:var(--strong)}
 @media (max-width:760px){.wgrid,.checks{grid-template-columns:1fr}.savebar{flex-direction:column;align-items:stretch}.widget-form{gap:16px}}
+
+.wpicker{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.wpicker button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px;text-align:left;background:var(--sunken);border:1px solid var(--line);color:var(--ink)}
+.wpicker button:hover{border-color:var(--line-strong)}.wpicker button[aria-selected=true]{border-color:var(--red);box-shadow:inset 3px 0 0 var(--red)}
+.wp-name{font:700 16px var(--display);color:var(--strong);text-transform:uppercase}.wp-sub{font-size:13px;color:var(--sub)}

@@ -189,6 +189,8 @@ const COLORS=[['primaryColor','Primärfarbe'],['backgroundColor','Hintergrund'],
 const FORM_FIELDS=[['showPhone','Telefon anzeigen'],['phoneRequired','Telefon ist Pflichtfeld'],['showEmail','E-Mail anzeigen'],['emailRequired','E-Mail ist Pflichtfeld'],['showLicensePlate','Kennzeichen anzeigen'],['showFinVin','FIN/VIN anzeigen'],['showMileage','Kilometerstand anzeigen']];
 
 function WidgetPage({c,session,onSession}) {
+  const [widgets,setWidgets]=useState(null);
+  const [selected,setSelected]=useState(null);
   const [data,setData]=useState(null);
   const [values,setValues]=useState(null);
   const [errors,setErrors]=useState({});
@@ -197,16 +199,24 @@ function WidgetPage({c,session,onSession}) {
   const [busy,setBusy]=useState(false);
   const [saved,setSaved]=useState(false);
   const [dirty,setDirty]=useState(false);
-  function load() {
+  function fail(e){if(e.passwordRequired)setNeedsPassword(true);else setProblem(e.message);}
+  function loadList() {
     setProblem('');
-    api.getWidget(c).then(d=>{setData(d);setValues(d.values);setDirty(false);setNeedsPassword(false);},e=>{if(e.passwordRequired)setNeedsPassword(true);else setProblem(e.message);});
+    api.getWidgets(c).then(list=>{setWidgets(list);setNeedsPassword(false);setSelected(cur=>list.some(w=>w.id===cur)?cur:list[0]?.id??null);},fail);
   }
-  useEffect(()=>{if(!needsPassword)load();},[needsPassword]);
+  function load() {
+    if(!selected)return;
+    setProblem('');setValues(null);setErrors({});setSaved(false);
+    api.getWidget(c,selected).then(d=>{setData(d);setValues(d.values);setDirty(false);},fail);
+  }
+  useEffect(()=>{if(!needsPassword)loadList();},[needsPassword]);
+  useEffect(()=>{load();},[selected]);
+  function choose(id){if(id===selected)return;if(dirty&&!confirm('Ungespeicherte Änderungen verwerfen?'))return;setSelected(id);}
   function set(key,value){setValues(v=>({...v,[key]:value}));setErrors(x=>({...x,[key]:undefined}));setSaved(false);setDirty(true);}
   async function save(e) {
     e.preventDefault(); if(busy)return;
     setBusy(true);setProblem('');setSaved(false);
-    try {const d=await api.saveWidget(c,session,values);setData(d);setValues(d.values);setErrors({});setSaved(true);setDirty(false);}
+    try {const d=await api.saveWidget(c,session,selected,values);setData(d);setValues(d.values);setErrors({});setSaved(true);setDirty(false);setWidgets(ws=>ws?.map(w=>w.id===d.id?{...w,title:String(d.values.title??''),active:d.values.active===true}:w));}
     catch(err){setProblem(err.message);setErrors(err.fields||{});}finally{setBusy(false);}
   }
   if(needsPassword) return <div className="layout"><section className="panel accent"><div className="pad">
@@ -214,11 +224,15 @@ function WidgetPage({c,session,onSession}) {
     <p>Für die Widget-Konfiguration vergibst du einmalig ein Passwort. Damit meldest du dich künftig auch ohne Link an, hier und im Widget-Bereich auf portal.dct-files.de.</p>
     <PasswordForm c={c} session={session} onDone={()=>{onSession({...session,hasPassword:true});setNeedsPassword(false);}}/>
   </div></section><aside/></div>;
-  if(!values) return <section className="panel"><div className="pad">{problem?<><ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={load}>Erneut versuchen</button></>:<p role="status">Widget wird geladen …</p>}</div></section>;
+  const picker=widgets&&widgets.length>1&&<section className="panel"><PanelTitle>Deine Widgets</PanelTitle><div className="pad"><p className="hint">Für jede Buchung gibt es ein eigenes Widget.</p>
+    <div className="wpicker" role="tablist">{widgets.map((w,i)=><button key={w.id} type="button" role="tab" aria-selected={w.id===selected} onClick={()=>choose(w.id)}>
+      <span className="wp-name">{w.packageTitle||'Widget '+(i+1)}</span><span className="wp-sub">{w.title||'Ohne Titel'}{w.validUntil?' · bis '+date(w.validUntil):''}</span>
+      <span className={'badge '+(w.active?'badge-green':'badge-red')}>{w.active?'Aktiv':'Aus'}</span></button>)}</div></div></section>;
+  if(!values) return <>{picker}<section className="panel"><div className="pad">{problem?<><ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={widgets?load:loadList}>Erneut versuchen</button></>:widgets&&!widgets.length?<p>Es gibt noch kein Widget.</p>:<p role="status">Widget wird geladen …</p>}</div></section></>;
   const v=values, err=errors;
   const text=(k,label,props={})=><Field label={label} error={err[k]} {...props}><input type={props.type||'text'} value={v[k]??''} onChange={e=>set(k,e.target.value)} maxLength={props.max||255} placeholder={props.placeholder}/></Field>;
   const area=(k,label,props={})=><Field label={label} error={err[k]} wide hint={props.hint}><textarea rows={props.rows||4} value={v[k]??''} onChange={e=>set(k,e.target.value)} className={props.mono?'mono':''} placeholder={props.placeholder}/></Field>;
-  return <div className="layout">
+  return <>{picker}<div className="layout">
     <form className="widget-form" onSubmit={save}>
       <section className="panel"><PanelTitle>Allgemein</PanelTitle><div className="pad">
         <Check label="Widget aktiv" hint="Nur aktive Widgets werden auf deiner Website angezeigt." checked={v.active} onChange={x=>set('active',x)}/>
@@ -273,7 +287,7 @@ function WidgetPage({c,session,onSession}) {
         <PasswordForm c={c} session={session} change/>
       </div></section>
     </aside>
-  </div>;
+  </div></>;
 }
 
 function Catalog({c,base}) {

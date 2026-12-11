@@ -90,51 +90,68 @@ final class PortalWidgetController extends AbstractController
         return $this->private(['hasPassword' => true]);
     }
 
-    #[Route('/widget', name: 'tfdl_api_widget', methods: ['GET'])]
-    public function widget(PortalAboService $aboService, PortalWidgetService $widgetService): JsonResponse
+    #[Route('/widgets', name: 'tfdl_api_widgets', methods: ['GET'])]
+    public function widgets(PortalAboService $aboService, PortalWidgetService $widgetService): JsonResponse
     {
-        $customer = $this->customer();
-        if (!$customer instanceof Kunde) {
-            return $this->private(['authenticated' => false], 401);
-        }
-        if (!$aboService->hasActiveAccess($customer)) {
-            return $this->private(['error' => 'Für das Widget ist ein aktives Paket nötig.'], 403);
-        }
-        if ((string) $customer->getPasswort() === '') {
-            return $this->private(['error' => 'Bitte vergib zuerst ein Passwort.', 'passwordRequired' => true], 428);
-        }
-
-        return $this->private($widgetService->payload($widgetService->forConfiguration($customer)));
-    }
-
-    #[Route('/widget', name: 'tfdl_api_widget_save', methods: ['PUT'])]
-    public function saveWidget(Request $request, PortalAboService $aboService, PortalWidgetService $widgetService): JsonResponse
-    {
-        $customer = $this->customer();
-        if (!$customer instanceof Kunde) {
-            return $this->private(['authenticated' => false], 401);
-        }
-        if (($error = $this->checkWrite($request)) !== null) {
+        if (($error = $this->guard()) !== null) {
             return $error;
         }
-        if (!$aboService->hasActiveAccess($customer)) {
+        $abos = $aboService->activeAbos($this->customer());
+        if ($abos === []) {
             return $this->private(['error' => 'Für das Widget ist ein aktives Paket nötig.'], 403);
         }
-        if ((string) $customer->getPasswort() === '') {
-            return $this->private(['error' => 'Bitte vergib zuerst ein Passwort.', 'passwordRequired' => true], 428);
+
+        return $this->private(['widgets' => $widgetService->listForAbos($abos)]);
+    }
+
+    #[Route('/widgets/{id}', name: 'tfdl_api_widget', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function widget(int $id, PortalAboService $aboService, PortalWidgetService $widgetService): JsonResponse
+    {
+        if (($error = $this->guard()) !== null) {
+            return $error;
+        }
+        $widget = $widgetService->forConfiguration($aboService->activeAbos($this->customer()), $id);
+        if ($widget === null) {
+            return $this->private(['error' => 'Widget nicht gefunden.'], 404);
+        }
+
+        return $this->private($widgetService->payload($widget));
+    }
+
+    #[Route('/widgets/{id}', name: 'tfdl_api_widget_save', requirements: ['id' => '\d+'], methods: ['PUT'])]
+    public function saveWidget(int $id, Request $request, PortalAboService $aboService, PortalWidgetService $widgetService): JsonResponse
+    {
+        if (($error = $this->guard()) !== null || ($error = $this->checkWrite($request)) !== null) {
+            return $error;
         }
         $data = json_decode($request->getContent(), true);
         if (!is_array($data) || !is_array($data['values'] ?? null)) {
             return $this->private(['error' => 'Ungültige Anfrage.'], 400);
         }
-
-        $widget = $widgetService->forConfiguration($customer);
+        $widget = $widgetService->forConfiguration($aboService->activeAbos($this->customer()), $id);
+        if ($widget === null) {
+            return $this->private(['error' => 'Widget nicht gefunden.'], 404);
+        }
         $errors = $widgetService->update($widget, $data['values']);
         if ($errors !== []) {
             return $this->private(['error' => 'Bitte prüfe die markierten Felder.', 'fields' => $errors], 422);
         }
 
         return $this->private($widgetService->payload($widget));
+    }
+
+    /** Angemeldet und Passwort vergeben. */
+    private function guard(): ?JsonResponse
+    {
+        $customer = $this->customer();
+        if (!$customer instanceof Kunde) {
+            return $this->private(['authenticated' => false], 401);
+        }
+        if ((string) $customer->getPasswort() === '') {
+            return $this->private(['error' => 'Bitte vergib zuerst ein Passwort.', 'passwordRequired' => true], 428);
+        }
+
+        return null;
     }
 
     private function checkWrite(Request $request): ?JsonResponse

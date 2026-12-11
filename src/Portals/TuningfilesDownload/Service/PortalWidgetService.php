@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Portals\TuningfilesDownload\Service;
 
-use App\Entity\Kunde;
+use App\Entity\Abo;
 use App\Entity\WebsiteWidgetConfig;
 use App\Repository\WebsiteWidgetConfigRepository;
 use App\Service\WebsiteWidgetConfigManager;
@@ -18,6 +18,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 final class PortalWidgetService
 {
     /** Vorschau und Einbettung laufen unter der Buchungs-Domain. */
+    private const MARKER = '/\[widget:(\d+)\]/';
+
     private const WIDGET_BASE_URL = 'https://buchung.tuningfiles-download.com';
 
     /** @var array<string, array{0: string, 1?: int}> Feld => [Typ, Maximallänge] */
@@ -63,35 +65,97 @@ final class PortalWidgetService
     ) {
     }
 
-    /** Legt beim Buchen ein (noch inaktives) Widget an, falls der Kunde keins hat. */
-    public function ensureForBooking(Kunde $customer): WebsiteWidgetConfig
+    /**
+     * Jede Buchung (Abo) hat ein eigenes Widget. Die Zuordnung steht als [widget:ID] in den Abo-Notizen.
+     * Ein noch keinem Abo zugeordnetes Widget des Kunden wird zuerst verwendet, sonst entsteht ein neues (inaktiv).
+     */
+    public function ensureForAbo(Abo $abo): WebsiteWidgetConfig
     {
-        $widget = $this->repository->findLatestForCustomer($customer);
+        $customer = $abo->getKunde();
+        $widget = $this->linkedWidget($abo);
         if ($widget instanceof WebsiteWidgetConfig) {
             return $widget;
         }
 
-        $widget = $this->manager->createForCustomer($customer)->setActive(false);
-        $this->manager->prepareForSave($widget, $this->entityManager, true);
-        $this->entityManager->persist($widget);
+        $linked = [];
+        foreach ($this->entityManager->getRepository(Abo::class)->findBy(['kunde' => $customer]) as $other) {
+            if (preg_match(self::MARKER, (string) $other->getNotizen(), $m)) {
+                $linked[(int) $m[1]] = true;
+            }
+        }
+        foreach ($this->repository->findBy(['kunde' => $customer], ['id' => 'ASC']) as $candidate) {
+            if (!isset($linked[$candidate->getId()])) {
+                $widget = $candidate;
+                break;
+            }
+        }
+
+        if (!$widget instanceof WebsiteWidgetConfig) {
+            $widget = $this->manager->createForCustomer($customer)->setActive(false);
+            $this->manager->prepareForSave($widget, $this->entityManager, true);
+            $this->entityManager->persist($widget);
+            $this->entityManager->flush();
+        }
+
+        $abo->setNotizen(rtrim((string) $abo->getNotizen()) . "\n[widget:" . $widget->getId() . ']');
         $this->entityManager->flush();
 
         return $widget;
     }
 
-    /** Widget für die Konfigurationsseite (nur mit aktivem Abo aufrufen). */
-    public function forConfiguration(Kunde $customer): WebsiteWidgetConfig
+    /**
+     * @param list<Abo> $activeAbos
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listForAbos(array $activeAbos): array
     {
-        $widget = $this->repository->findLatestForCustomer($customer) ?? $this->ensureForBooking($customer);
+        return array_map(function (Abo $abo): array {
+            $widget = $this->ensureForAbo($abo);
 
-        // Automatisch angelegt und noch nie gespeichert: mit dem aktiven Abo einschalten.
-        if (!$widget->isActive() && $widget->getCreatedAt() == $widget->getUpdatedAt()) {
-            $widget->setActive(true);
-            $this->manager->prepareForSave($widget, $this->entityManager, false);
-            $this->entityManager->flush();
+            return [
+                'id' => $widget->getId(),
+                'title' => (string) $widget->getTitle(),
+                'packageTitle' => (string) $abo->getAboAuswahl()?->getName(),
+                'validUntil' => $abo->getEndDatum()?->format(\DATE_ATOM),
+                'active' => $widget->isActive(),
+            ];
+        }, $activeAbos);
+    }
+
+    /**
+     * Widget für die Konfigurationsseite, nur wenn es zu einem der aktiven Abos gehört.
+     *
+     * @param list<Abo> $activeAbos
+     */
+    public function forConfiguration(array $activeAbos, int $widgetId): ?WebsiteWidgetConfig
+    {
+        foreach ($activeAbos as $abo) {
+            $widget = $this->ensureForAbo($abo);
+            if ($widget->getId() !== $widgetId) {
+                continue;
+            }
+            // Automatisch angelegt und noch nie gespeichert: mit dem aktiven Abo einschalten.
+            if (!$widget->isActive() && $widget->getCreatedAt() == $widget->getUpdatedAt()) {
+                $widget->setActive(true);
+                $this->manager->prepareForSave($widget, $this->entityManager, false);
+                $this->entityManager->flush();
+            }
+
+            return $widget;
         }
 
-        return $widget;
+        return null;
+    }
+
+    private function linkedWidget(Abo $abo): ?WebsiteWidgetConfig
+    {
+        if (!preg_match(self::MARKER, (string) $abo->getNotizen(), $m)) {
+            return null;
+        }
+        $widget = $this->repository->find((int) $m[1]);
+
+        return $widget instanceof WebsiteWidgetConfig && $widget->getKunde()?->getId() === $abo->getKunde()?->getId() ? $widget : null;
     }
 
     /** @return array<string, mixed> */
@@ -107,6 +171,7 @@ final class PortalWidgetService
         $script = $this->url('app_website_widget_embed_js', $widget);
 
         return [
+            'id' => $widget->getId(),
             'values' => $values,
             'choices' => [
                 'templateVariant' => $this->pairs(WebsiteWidgetConfig::getTemplateChoices()),

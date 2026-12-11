@@ -153,10 +153,13 @@ async function send(url,method,body,csrfToken=null) {
 }
 export const passwordLogin=(c,email,password)=>send(c.passwordLogin,'POST',{email:email.trim(),password});
 export const setPassword=(c,s,password)=>send(c.password,'POST',{password},s.csrfToken);
-export async function getWidget(c) {
-  const resp=await fetch(endpoint(c.widget),{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}});
+async function getJson(url,fallback) {
+  const resp=await fetch(endpoint(url),{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}});
   const data=resp.headers.get('content-type')?.includes('json')?await resp.json().catch(()=>null):null;
-  if(!resp.ok){const e=new ApiError(resp.status,typeof data?.error==='string'?data.error:'Das Widget konnte nicht geladen werden.');e.passwordRequired=data?.passwordRequired===true;throw e;}
+  if(!resp.ok){const e=new ApiError(resp.status,typeof data?.error==='string'?data.error:fallback);e.passwordRequired=data?.passwordRequired===true;throw e;}
   return object(data);
 }
-export const saveWidget=(c,s,values)=>send(c.widget,'PUT',{values},s.csrfToken);
+const widgetId=id=>{if(!Number.isInteger(id)||id<1)throw new Error('Ungültige Widget-ID.');return id;};
+export const getWidgets=async c=>list(await getJson(c.widget,'Die Widgets konnten nicht geladen werden.'),'widgets').map(w=>({id:widgetId(w.id),title:String(w.title??''),packageTitle:String(w.packageTitle??''),validUntil:typeof w.validUntil==='string'?w.validUntil:null,active:w.active===true}));
+export const getWidget=(c,id)=>getJson(c.widget+'/'+widgetId(id),'Das Widget konnte nicht geladen werden.');
+export const saveWidget=(c,s,id,values)=>send(c.widget+'/'+widgetId(id),'PUT',{values},s.csrfToken);
