@@ -13,8 +13,6 @@ use App\Service\Lexware\LexwareService;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 
 /**
@@ -33,12 +31,10 @@ final class PortalInvoiceService
     public function __construct(
         private readonly LexwareService $lexwareService,
         private readonly EntityManagerInterface $entityManager,
-        private readonly MailerInterface $mailer,
+        private readonly PortalMailer $mailer,
         private readonly LoggerInterface $logger,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
-        #[Autowire('%portal.mailer_from%')]
-        private readonly string $fromAddress,
     ) {
     }
 
@@ -211,7 +207,6 @@ final class PortalInvoiceService
         $paket = (string) $abo->getAboAuswahl()?->getName();
         try {
             $this->mailer->send((new Email())
-                ->from(new Address($this->fromAddress, 'TuningFiles-Download.com'))
                 ->to((string) $customer->getEmail())
                 ->subject(sprintf('Deine Rechnung %s – %s', $number, $paket))
                 ->text(sprintf("Hallo %s,\n\nvielen Dank für deine Buchung von „%s“. Im Anhang findest du die Rechnung %s.\n\nSobald die Buchung geprüft ist, schalten wir deinen Zugang frei und du bekommst eine weitere E-Mail.\n\nTuningFiles-Download.com", $name, $paket, $number))

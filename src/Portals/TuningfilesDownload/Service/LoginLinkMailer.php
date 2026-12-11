@@ -9,10 +9,7 @@ use App\Portals\TuningfilesDownload\Security\TuningfilesDownloadPortalCustomerUs
 use App\Portals\TuningfilesDownload\Security\TuningfilesDownloadPortalUserProvider;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Mailer\MailerInterface;
-use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Email;
 use Symfony\Component\Security\Http\LoginLink\LoginLinkHandlerInterface;
 
@@ -29,11 +26,9 @@ final class LoginLinkMailer
     public function __construct(
         private readonly TuningfilesDownloadPortalUserProvider $userProvider,
         private readonly LoginLinkHandlerInterface $loginLinkHandler,
-        private readonly MailerInterface $mailer,
+        private readonly PortalMailer $mailer,
         private readonly CacheItemPoolInterface $cache,
         private readonly LoggerInterface $logger,
-        #[Autowire('%portal.mailer_from%')]
-        private readonly string $fromAddress,
     ) {
     }
 
@@ -59,7 +54,6 @@ final class LoginLinkMailer
 
         try {
             $this->mailer->send((new Email())
-                ->from(new Address($this->fromAddress, 'TuningFiles-Download.com'))
                 ->to((string) $customer->getEmail())
                 ->subject('Dein Anmeldelink für das TuningFiles Kundenportal')
                 ->text($this->text($customer, $link))
