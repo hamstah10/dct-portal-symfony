@@ -333,6 +333,11 @@ JS;
             $query['poolKey'] = $poolKey;
         }
         $url = $this->generateUrl($routeName, array_merge($routeParameters, $query), UrlGeneratorInterface::ABSOLUTE_URL);
+        if ("superadmin" !== $request->attributes->get("_brand_system_type")) {
+            // Widget läuft unter einer Portal-Domain (z. B. buchung.tuningfiles-download.com):
+            // die Fahrzeug-API gibt es nur auf dem Hauptportal.
+            $url = "https://portal.dct-files.de" . $this->generateUrl($routeName, array_merge($routeParameters, $query));
+        }
 
         $headers = [
             'Accept' => 'application/json',

@@ -17,8 +17,8 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
  */
 final class PortalWidgetService
 {
-    /** Basis für Einbettungs-Links: die Widgets laufen auf dem Hauptportal. */
-    private const WIDGET_BASE_URL = 'https://portal.dct-files.de';
+    /** Vorschau und Einbettung laufen unter der Buchungs-Domain. */
+    private const WIDGET_BASE_URL = 'https://buchung.tuningfiles-download.com';
 
     /** @var array<string, array{0: string, 1?: int}> Feld => [Typ, Maximallänge] */
     private const FIELDS = [

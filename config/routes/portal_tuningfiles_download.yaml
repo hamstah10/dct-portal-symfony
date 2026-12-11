@@ -2,3 +2,10 @@ portal_tuningfiles_download:
     resource: ../../src/Portals/TuningfilesDownload/Controller/
     type: attribute
     condition: "request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'tuningfiles_download'"
+
+# Website-Widgets der Kunden zusätzlich unter der Buchungs-Domain (Vorschau und Einbettung).
+tfdl_website_widget:
+    resource: ../../src/Controller/WebsiteWidgetController.php
+    type: attribute
+    name_prefix: tfdl_
+    condition: "request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'tuningfiles_download'"
