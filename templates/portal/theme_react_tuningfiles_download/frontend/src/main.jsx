@@ -207,16 +207,17 @@ function WidgetPage({c,session,onSession}) {
   function load() {
     if(!selected)return;
     setProblem('');setValues(null);setErrors({});setSaved(false);
-    api.getWidget(c,selected).then(d=>{setData(d);setValues(d.values);setDirty(false);},fail);
+    api.getWidget(c,selected).then(d=>{setData(d);setValues(d.values);setDirty(false);syncTile(d);},fail);
   }
   useEffect(()=>{if(!needsPassword)loadList();},[needsPassword]);
   useEffect(()=>{load();},[selected]);
+  function syncTile(d){setWidgets(ws=>ws?.map(w=>w.id===d.id?{...w,title:String(d.values.title??''),active:d.values.active===true}:w));}
   function choose(id){if(id===selected)return;if(dirty&&!confirm('Ungespeicherte Änderungen verwerfen?'))return;setSelected(id);}
   function set(key,value){setValues(v=>({...v,[key]:value}));setErrors(x=>({...x,[key]:undefined}));setSaved(false);setDirty(true);}
   async function save(e) {
     e.preventDefault(); if(busy)return;
     setBusy(true);setProblem('');setSaved(false);
-    try {const d=await api.saveWidget(c,session,selected,values);setData(d);setValues(d.values);setErrors({});setSaved(true);setDirty(false);setWidgets(ws=>ws?.map(w=>w.id===d.id?{...w,title:String(d.values.title??''),active:d.values.active===true}:w));}
+    try {const d=await api.saveWidget(c,session,selected,values);setData(d);setValues(d.values);setErrors({});setSaved(true);setDirty(false);syncTile(d);}
     catch(err){setProblem(err.message);setErrors(err.fields||{});}finally{setBusy(false);}
   }
   if(needsPassword) return <div className="layout"><section className="panel accent"><div className="pad">
