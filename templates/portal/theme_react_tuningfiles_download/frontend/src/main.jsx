@@ -34,6 +34,7 @@ const ErrorLine = ({children}) => children ? <p className="error" role="alert">{
 
 function App() {
   const [page,setPage] = useState(pageFromHash());
+  const [hash,setHash] = useState(location.hash);
   const [c,setConfig] = useState(null);
   const [session,setSession] = useState(null);
   const [access,setAccess] = useState(null);
@@ -51,7 +52,7 @@ function App() {
   }
   useEffect(()=>{refresh();},[]);
   useEffect(()=>{
-    const sync = () => {setPage(pageFromHash());window.scrollTo(0,0);};
+    const sync = () => {setPage(pageFromHash());setHash(location.hash);window.scrollTo(0,0);};
     window.addEventListener('hashchange',sync); return ()=>window.removeEventListener('hashchange',sync);
   },[]);
   const demo = c?.localDemo === true;
@@ -77,13 +78,13 @@ function App() {
       {ready && problem && !loginNeeded && <section className="panel"><PanelTitle>Portal nicht verfügbar</PanelTitle><div className="pad">
         <ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={refresh}>Erneut versuchen</button>
       </div></section>}
-      {ready && access && session && page==='widget' && (full ? <WidgetPage key={location.hash} c={c} session={session} onSession={setSession} initial={widgetFromHash()}/> :
+      {ready && access && session && page==='widget' && (full ? <WidgetPage key={hash} c={c} session={session} onSession={setSession} initial={widgetFromHash()}/> :
         <section className="panel"><div className="pad"><p>Das Widget steht nach der Freigabe deines Pakets bereit.</p><a className="primary" href="#buchungen">Meine Buchungen</a></div></section>)}
       {ready && access && session && page==='vehicles' && <div className="layout"><div><Catalog key={full?'full':'demo'} c={c} base={full?c.vehicleBase:c.demoVehicleBase}/></div>
         <aside><SummaryCard c={c} version={version}/></aside></div>}
       {ready && access && session && page==='bookings' && <div className="layout"><div><BookingOverview c={c} demo={demo} version={version}/></div>
         <aside><SummaryCard c={c} version={version} bookLink/></aside></div>}
-      {ready && access && session && page==='book' && <div className="layout layout-access"><Packages key={location.hash} c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing} groupId={groupFromHash()}/>
+      {ready && access && session && page==='book' && <div className="layout layout-access"><Packages key={hash} c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing} groupId={groupFromHash()}/>
         <aside><SummaryCard c={c} version={version}/></aside></div>}
       <footer><span><b>TuningFiles</b> <i>·</i> Kundenportal</span><span>{demo ? 'Fahrzeugdatenbank · DEMO' : 'Fahrzeugdatenbank'}</span></footer>
     </main>
