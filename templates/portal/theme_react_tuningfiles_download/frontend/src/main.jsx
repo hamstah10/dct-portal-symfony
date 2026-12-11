@@ -373,6 +373,7 @@ function Packages({c,session,access,refreshAccess,onChoosing}) {
 }
 function InvoiceActions({booking,demo}) {
   const invoice=booking.invoice;
+  if(!invoice)return <p className="hint">Keine Rechnung über das Buchungsportal.</p>;
   const delivery={sent:'Die Verwaltung hat die Rechnung per E-Mail verschickt.',queued:'Der E-Mail-Versand ist vorgemerkt.',failed:'Der E-Mail-Versand ist fehlgeschlagen. Du kannst die Rechnung hier herunterladen, sobald sie bereitsteht.',simulated:'Demo: Es wurde keine E-Mail verschickt.'};
   return <div className="invoice">
     {invoice?.number&&<span className="invoice-no">Rechnung {invoice.number}</span>}

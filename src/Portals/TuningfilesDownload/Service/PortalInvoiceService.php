@@ -11,6 +11,7 @@ use App\Entity\LexwareInvoice;
 use App\Service\Lexware\LexwareApiException;
 use App\Service\Lexware\LexwareService;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Mime\Email;
@@ -33,6 +34,7 @@ final class PortalInvoiceService
         private readonly EntityManagerInterface $entityManager,
         private readonly PortalMailer $mailer,
         private readonly LoggerInterface $logger,
+        private readonly CacheItemPoolInterface $cache,
         #[Autowire('%kernel.project_dir%')]
         private readonly string $projectDir,
     ) {
@@ -83,7 +85,7 @@ final class PortalInvoiceService
         }
     }
 
-    /** @return array{number: string, emailStatus: string, invoiceId: string}|null */
+    /** @return array{number: string, emailStatus: string, invoiceId: string, paymentStatus: string}|null */
     public function invoiceForAbo(Abo $abo): ?array
     {
         if (!preg_match(self::MARKER, (string) $abo->getNotizen(), $m)) {
@@ -95,7 +97,44 @@ final class PortalInvoiceService
             'invoiceId' => $m[1],
             'number' => (string) ($record?->getVoucherNumber() ?? ''),
             'emailStatus' => $m[2],
+            'paymentStatus' => $record instanceof LexwareInvoice ? $this->paymentStatus($record) : 'unpaid',
         ];
+    }
+
+    /**
+     * Zahlstatus aus Lexoffice. Offene Rechnungen werden höchstens alle 5 Minuten
+     * bei Lexoffice nachgefragt und der Status in der Verwaltung gespeichert.
+     */
+    private function paymentStatus(LexwareInvoice $record): string
+    {
+        $map = static fn (string $s): string => match (strtolower($s)) {
+            'paid', 'paidoff', 'bezahlt' => 'paid',
+            'voided', 'void', 'cancelled', 'canceled', 'storniert' => 'cancelled',
+            default => 'unpaid',
+        };
+        $status = $map($record->getStatus());
+        if ($status !== 'unpaid') {
+            return $status;
+        }
+
+        $item = $this->cache->getItem('tfdl_invoice_status_' . preg_replace('/[^0-9a-f-]/', '', $record->getLexwareInvoiceId()));
+        if ($item->isHit()) {
+            return (string) $item->get();
+        }
+        try {
+            $remote = strtolower((string) ($this->lexwareService->invoices()->get($record->getLexwareInvoiceId())['voucherStatus'] ?? ''));
+            if ($remote !== '' && $remote !== strtolower($record->getStatus())) {
+                $record->setStatus($remote);
+                $this->entityManager->flush();
+            }
+            $status = $map($remote !== '' ? $remote : $record->getStatus());
+        } catch (\Throwable $e) {
+            $this->logger->warning('TFD-Buchungsportal: Rechnungsstatus nicht abrufbar.', ['invoice' => $record->getLexwareInvoiceId(), 'error' => $e->getMessage()]);
+        }
+        $item->set($status)->expiresAfter(300);
+        $this->cache->save($item);
+
+        return $status;
     }
 
     public function pdfPathForAbo(Abo $abo): ?string

@@ -218,7 +218,7 @@ final class PortalAboService
             'priceLabel' => $staffel ? $this->money($staffel->getPreisMonatlich()) . ' / Monat' : $this->money($abo->getPreis()),
             'durationLabel' => $staffel ? $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit' : '',
             'createdAt' => $abo->getCreatedAt()?->format(\DATE_ATOM),
-            'paymentStatus' => $invoice !== null ? 'unpaid' : null,
+            'paymentStatus' => $invoice['paymentStatus'] ?? null,
             'invoice' => $invoice === null ? null : [
                 'number' => $invoice['number'],
                 'pdfUrl' => '/api/portal/rechnungen/abo-' . $abo->getId() . '/pdf',
