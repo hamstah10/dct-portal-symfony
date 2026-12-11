@@ -1,0 +1,142 @@
+const keys = ['session','packages','access','bookings','vehicleBase','loginRequest','demoVehicleBase'];
+const allowed = /^\/[a-zA-Z0-9._~/-]+$/;
+
+export class ApiError extends Error {
+  constructor(status, detail) { super(detail); this.status = status; }
+}
+
+export function endpoint(path) {
+  if (typeof path !== 'string' || !allowed.test(path) || path.includes('//') || path.split('/').some(s => s === '.' || s === '..'))
+    throw new Error('Ungültiger API-Pfad. Erlaubt sind nur relative Pfade auf derselben Domain.');
+  return path.replace(/\/$/, '');
+}
+
+export async function json(url, options = {}) {
+  const {headers, ...rest} = options;
+  const response = await fetch(endpoint(url), {
+    ...rest, credentials: 'same-origin', cache: 'no-store', redirect:'error',
+    headers: {Accept:'application/json', ...headers},
+  });
+  if (!response.ok) {
+    const labels = {401:'Bitte melde dich mit deinem bestehenden Konto an.',403:'Für diese Funktion fehlt eine aktive Freischaltung.',409:'Eine Buchung für dieses Paket ist bereits vorhanden. Bitte aktualisiere deinen Zugangsstatus.',429:'Zu viele Anfragen. Bitte versuche es gleich noch einmal.',503:'Die API steht gerade nicht zur Verfügung.'};
+    throw new ApiError(response.status, labels[response.status] || 'Die Anfrage konnte nicht abgeschlossen werden.');
+  }
+  if (!response.headers.get('content-type')?.includes('json')) throw new Error('Die API hat keine JSON-Antwort geliefert.');
+  return response.json();
+}
+
+export async function config() {
+  const c = await json('/portal-config.json');
+  if (keys.some(k => !c[k])) throw new Error('Die Portal-API ist noch nicht konfiguriert.');
+  return {...Object.fromEntries(keys.map(k => [k,endpoint(c[k])])),
+    localDemo:import.meta.env?.DEV === true && c.localDemo === true,
+    configurationOrigins:Array.isArray(c.configurationOrigins) ? c.configurationOrigins.filter(x=>typeof x==='string') : []};
+}
+
+function checkedId(value) {
+  if (!['string','number'].includes(typeof value) || !/^[A-Za-z0-9_-]{1,120}$/.test(String(value))) throw new Error('Ungültige Katalog-ID.');
+  return String(value);
+}
+
+export const vehicleSections = ['types','brands','series','models','engines'];
+export function vehiclePath(c, section, id = null) {
+  if (!vehicleSections.includes(section) && section !== 'engine-details') throw new Error('Unbekannter Katalogbereich.');
+  if ((section === 'types') !== (id === null)) throw new Error('Katalog-ID fehlt oder ist nicht vorgesehen.');
+  return endpoint(c.vehicleBase) + '/' + section + (id === null ? '' : '/' + checkedId(id));
+}
+
+function object(payload) {
+  const value = payload?.data ?? payload;
+  if (!value || Array.isArray(value) || typeof value !== 'object') throw new Error('Unerwartetes API-Format.');
+  return value;
+}
+
+function list(payload, key) {
+  const value = payload?.data ?? payload;
+  const rows = Array.isArray(value) ? value : value?.[key] ?? value?.items;
+  if (!Array.isArray(rows)) throw new Error('Unerwartetes Listenformat der API.');
+  return rows;
+}
+
+function number(v) {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+function metric(raw) { return {hp:number(raw?.horsepower ?? raw?.hp),nm:number(raw?.torque ?? raw?.nm)}; }
+
+export function normalizeDetails(payload) {
+  const data = object(payload);
+  const engine = data.engine ?? data;
+  return {title:String(engine.name ?? engine.label ?? 'Motordetails'),
+    description:[data.brand?.name,data.series?.name,data.model?.name,engine.fuel].filter(x=>typeof x==='string').join(' · '),
+    original:metric(engine),
+    stages:Array.isArray(data.stages) ? data.stages.map((s,i)=>({
+      id:String(s.id ?? i), name:String(s.name ?? s.label ?? (s.stage === undefined ? 'Leistungsstufe' : 'Stage ' + s.stage)), ...metric(s)
+    })) : []};
+}
+
+export const getSession = async c => {
+  const s = object(await json(c.session));
+  if (s.authenticated !== true || typeof s.displayName !== 'string') throw new ApiError(401,'Bitte melde dich mit deinem bestehenden Konto an.');
+  const billing=s.billing && typeof s.billing.recipient==='string' && Array.isArray(s.billing.lines) ?
+    {recipient:s.billing.recipient,lines:s.billing.lines.filter(x=>typeof x==='string')} : null;
+  return {displayName:s.displayName,billing,csrfToken:typeof s.csrfToken === 'string' ? s.csrfToken : null};
+};
+export const getAccess = async c => {
+  const s = object(await json(c.access));
+  if (!['inactive','pending','active','expired','revoked'].includes(s.status)) throw new Error('Unbekannter Zugangsstatus.');
+  return {...s,configurationUrl:configurationDestination(s,c.configurationOrigins)};
+};
+export function configurationDestination(access,origins=[]) {
+  const part=access.configuration;
+  if(access.status!=='active'||access.invoiceApproval!=='confirmed'||part?.status!=='ready'||typeof part.url!=='string')return null;
+  try {return endpoint(part.url);} catch {}
+  try {
+    const url=new URL(part.url);
+    return url.protocol==='https:' && !url.username && !url.password && origins.includes(url.origin) ? url.href : null;
+  } catch {return null;}
+}
+export async function beginEmailLogin(c,email) {
+  const resp=await fetch(endpoint(c.loginRequest),{method:'POST',credentials:'same-origin',cache:'no-store',redirect:'error',
+    headers:{Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({email:email.trim()})});
+  if(!resp.ok) throw new Error(resp.status===429?'Bitte warte kurz, bevor du einen neuen Anmeldelink anforderst.':'Der Anmeldelink konnte nicht angefordert werden. Bitte versuche es erneut.');
+  if(!c.localDemo||!resp.headers.get('content-type')?.includes('json'))return null;
+  const data=await resp.json();
+  return data.demoLink ? endpoint(data.demoLink) : null;
+}
+export const getPackages = async c => list(await json(c.packages),'packages').map(p => ({
+  id:checkedId(p.id), title:String(p.title ?? p.name ?? 'Paket'), description:typeof p.description === 'string' ? p.description : '',
+  durationLabel:typeof p.durationLabel === 'string' ? p.durationLabel : '',
+  priceLabel:typeof p.priceLabel === 'string' ? p.priceLabel : '',
+  features:Array.isArray(p.features) ? p.features.filter(x=>typeof x==='string') : [],
+  bookable:p.bookable === true,
+}));
+export const getOptions = async (c, s, id, signal) =>
+  list(await json(vehiclePath(c,s,id),{signal}),s).map(x=>({id:checkedId(x.id), label:String(x.name ?? x.label ?? x.id)}));
+export const getDetails = async (c, id, signal) => normalizeDetails(await json(vehiclePath(c,'engine-details',id),{signal}));
+export function book(c,p,s,key) {
+  if (!s.csrfToken) throw new Error('Das Konto kann derzeit keine Buchung autorisieren.');
+  return json(c.bookings,{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':s.csrfToken,'Idempotency-Key':key},
+    body:JSON.stringify({packageId:checkedId(p.id)})});
+}
+
+export function normalizeBooking(raw) {
+  const b = object(raw);
+  const i = b.invoice;
+  let invoice = null;
+  if (i && typeof i === 'object') {
+    let pdfUrl = null;
+    if (i.pdfUrl) { try { pdfUrl = endpoint(i.pdfUrl); } catch { /* never expose unsafe links */ } }
+    invoice = {pdfUrl, number:typeof i.number==='string'?i.number:'',
+      emailStatus:['sent','queued','failed','simulated'].includes(i.emailStatus)?i.emailStatus:null};
+  }
+  return {id:b.id == null ? null : checkedId(b.id), status:b.status,
+    packageTitle:typeof b.packageTitle==='string'?b.packageTitle:'',
+    priceLabel:typeof b.priceLabel==='string'?b.priceLabel:'',
+    durationLabel:typeof b.durationLabel==='string'?b.durationLabel:'',
+    createdAt:typeof b.createdAt==='string'?b.createdAt:null,
+    paymentStatus:['unpaid','paid','cancelled'].includes(b.paymentStatus)?b.paymentStatus:null,
+    invoice};
+}
+
+export const getBookings = async (c,signal) => list(await json(c.bookings,{signal}),'bookings').map(normalizeBooking);
