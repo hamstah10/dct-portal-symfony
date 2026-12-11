@@ -24,8 +24,10 @@ final class PortalAboService
     public const STATUS_ACTIVE = 'aktiv';
     private const PACKAGE_PREFIX = 'staffel-';
 
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private readonly EntityManagerInterface $entityManager,
+        private readonly PortalInvoiceService $invoiceService,
+    ) {
     }
 
     /** @return list<array<string, mixed>> */
@@ -152,7 +154,20 @@ final class PortalAboService
         $this->entityManager->persist($abo);
         $this->entityManager->flush();
 
+        $this->invoiceService->createForAbo($abo);
+
         return [201, $this->booking($abo)];
+    }
+
+    public function findAboForCustomer(Kunde $customer, int $aboId): ?Abo
+    {
+        foreach ($this->abos($customer) as $abo) {
+            if ($abo->getId() === $aboId) {
+                return $abo;
+            }
+        }
+
+        return null;
     }
 
     public function findBookingForCustomer(Kunde $customer, int $aboId): ?array
@@ -188,6 +203,7 @@ final class PortalAboService
     private function booking(Abo $abo): array
     {
         $staffel = $abo->getPreisstaffel();
+        $invoice = $this->invoiceService->invoiceForAbo($abo);
         $status = match (true) {
             $abo->getStatus() === self::STATUS_REQUESTED => 'pending',
             $this->isOpen($abo) => 'active',
@@ -201,8 +217,12 @@ final class PortalAboService
             'priceLabel' => $staffel ? $this->money($staffel->getPreisMonatlich()) . ' / Monat' : $this->money($abo->getPreis()),
             'durationLabel' => $staffel ? $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit' : '',
             'createdAt' => $abo->getCreatedAt()?->format(\DATE_ATOM),
-            'paymentStatus' => null,
-            'invoice' => null,
+            'paymentStatus' => $invoice !== null ? 'unpaid' : null,
+            'invoice' => $invoice === null ? null : [
+                'number' => $invoice['number'],
+                'pdfUrl' => '/api/portal/rechnungen/abo-' . $abo->getId() . '/pdf',
+                'emailStatus' => $invoice['emailStatus'],
+            ],
         ];
     }
 

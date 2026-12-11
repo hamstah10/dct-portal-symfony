@@ -10,7 +10,11 @@ use App\Portals\TuningfilesDownload\Service\LoginLinkMailer;
 use App\Portals\TuningfilesDownload\Service\PortalAboService;
 use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use App\Portals\TuningfilesDownload\Service\PortalInvoiceService;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Csrf\CsrfToken;
@@ -134,6 +138,27 @@ final class PortalApiController extends AbstractController
         $cache->save($item);
 
         return $this->private($result, $status);
+    }
+
+    #[Route('/rechnungen/abo-{aboId}/pdf', name: 'tfdl_api_invoice_pdf', requirements: ['aboId' => '\d+'], methods: ['GET'])]
+    public function invoicePdf(int $aboId, PortalInvoiceService $invoiceService): Response
+    {
+        $customer = $this->customer();
+        if (!$customer instanceof Kunde) {
+            return $this->json401();
+        }
+        $abo = $this->aboService->findAboForCustomer($customer, $aboId);
+        $path = $abo !== null ? $invoiceService->pdfPathForAbo($abo) : null;
+        if ($path === null) {
+            return $this->private(['error' => 'Rechnung nicht gefunden.'], 404);
+        }
+        $invoice = $invoiceService->invoiceForAbo($abo);
+        $response = new BinaryFileResponse($path);
+        $response->headers->set('Content-Type', 'application/pdf');
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_INLINE, sprintf('Rechnung-%s.pdf', preg_replace('/[^A-Za-z0-9_-]/', '_', (string) ($invoice['number'] ?? $aboId))));
+
+        return $response;
     }
 
     private function customer(): ?Kunde
