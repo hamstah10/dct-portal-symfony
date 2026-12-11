@@ -84,7 +84,7 @@ final class PortalApiController extends AbstractController
     {
         $customer = $this->customer();
 
-        return $customer instanceof Kunde ? $this->private(['packages' => $this->aboService->packages($customer)]) : $this->json401();
+        return $customer instanceof Kunde ? $this->private(['packages' => $this->aboService->packages($customer), 'groups' => $this->aboService->packageGroups()]) : $this->json401();
     }
 
     #[Route('/zugang', name: 'tfdl_api_access', methods: ['GET'])]

@@ -105,13 +105,27 @@ export async function beginEmailLogin(c,email) {
   const data=await resp.json();
   return data.demoLink ? endpoint(data.demoLink) : null;
 }
-export const getPackages = async c => list(await json(c.packages),'packages').map(p => ({
+function normalizePackage(p) { return {
   id:checkedId(p.id), title:String(p.title ?? p.name ?? 'Paket'), description:typeof p.description === 'string' ? p.description : '',
   durationLabel:typeof p.durationLabel === 'string' ? p.durationLabel : '',
   priceLabel:typeof p.priceLabel === 'string' ? p.priceLabel : '',
   features:Array.isArray(p.features) ? p.features.filter(x=>typeof x==='string') : [],
   bookable:p.bookable === true,
-}));
+  groupId:Number.isInteger(p.groupId)?p.groupId:null,
+  months:Number.isInteger(p.months)?p.months:null,
+  monthly:typeof p.monthly==='number'?p.monthly:null,
+}; }
+export const getPackages = async c => list(await json(c.packages),'packages').map(normalizePackage);
+const str=v=>typeof v==='string'?v:'';
+export async function getCatalog(c) {
+  const raw=await json(c.packages);
+  const packages=list(raw,'packages').map(normalizePackage);
+  const groups=(Array.isArray(raw?.groups)?raw.groups:[]).filter(g=>Number.isInteger(g?.id)).map(g=>({id:g.id,title:str(g.title)||'Paket',type:str(g.type),summary:str(g.summary),
+    blocks:(Array.isArray(g.blocks)?g.blocks:[]).filter(b=>['p','li','h'].includes(b?.type)&&typeof b.text==='string'),
+    software:(Array.isArray(g.software)?g.software:[]).filter(x=>typeof x?.name==='string').map(x=>({name:x.name,description:str(x.description)})),
+    tiers:packages.filter(p=>p.groupId===g.id)})).filter(g=>g.tiers.length>0);
+  return {packages,groups};
+}
 export const getOptions = async (c, s, id, signal) =>
   list(await json(vehiclePath(c,s,id),{signal}),s).map(x=>({id:checkedId(x.id), label:String(x.name ?? x.label ?? x.id)}));
 export const getDetails = async (c, id, signal) => normalizeDetails(await json(vehiclePath(c,'engine-details',id),{signal}));

@@ -9,10 +9,11 @@ const formatNumber = new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
 function pageFromHash() {
   const h=location.hash;
   if(h==='#buchungen'||h==='#zugang')return 'bookings';
-  if(h==='#buchen')return 'book';
+  if(h==='#buchen'||h.startsWith('#buchen/'))return 'book';
   if(h.startsWith('#widget'))return 'widget';
   return 'vehicles';
 }
+function groupFromHash() { const m=/^#buchen\/(\d+)$/.exec(location.hash); return m?Number(m[1]):null; }
 function widgetFromHash() { const m=/^#widget\/(\d+)$/.exec(location.hash); return m?Number(m[1]):null; }
 const HERO={vehicles:['Chiptuning-Datenbank','Fahrzeuge, Motoren und Leistungsstufen auf einen Blick.'],
   bookings:['Meine Buchungen','Alle deine Pakete mit Laufzeit, Status und Rechnung.'],
@@ -82,7 +83,7 @@ function App() {
         <aside><SummaryCard c={c} version={version}/></aside></div>}
       {ready && access && session && page==='bookings' && <div className="layout"><div><BookingOverview c={c} demo={demo} version={version}/></div>
         <aside><SummaryCard c={c} version={version} bookLink/></aside></div>}
-      {ready && access && session && page==='book' && <div className="layout layout-access"><Packages c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing}/>
+      {ready && access && session && page==='book' && <div className="layout layout-access"><Packages key={location.hash} c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing} groupId={groupFromHash()}/>
         <aside><SummaryCard c={c} version={version}/></aside></div>}
       <footer><span><b>TuningFiles</b> <i>·</i> Kundenportal</span><span>{demo ? 'Fahrzeugdatenbank · DEMO' : 'Fahrzeugdatenbank'}</span></footer>
     </main>
@@ -304,6 +305,24 @@ function WidgetPage({c,session,onSession,initial=null}) {
   </div></>;
 }
 
+const money=v=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(v);
+function PackageDetail({g,onPick,disabled}) {
+  return <div className="pkg-detail">
+    <a className="back" href="#buchen">← Alle Pakete</a>
+    <div className="pkg-head"><h2 className="card-title big">{g.title}</h2>{g.type&&<span className={'badge '+(g.type==='Testpaket'?'badge-amber':'badge-green')}>{g.type}</span>}</div>
+    {g.blocks.length>0&&<div className="prose">{g.blocks.reduce((out,b,i)=>{
+      if(b.type==='li'){const last=out[out.length-1];if(last?.type==='ul'){last.items.push(b.text);return out;}out.push({type:'ul',items:[b.text],key:i});return out;}
+      out.push({...b,key:i});return out;},[]).map(b=>b.type==='ul'?<ul key={b.key}>{b.items.map((t,i)=><li key={i}><Tick/>{t}</li>)}</ul>:b.type==='h'?<h3 key={b.key}>{b.text}</h3>:<p key={b.key}>{b.text}</p>)}</div>}
+    {g.software.length>0&&<div className="pkg-section"><Kicker>Enthaltene Software</Kicker><ul className="software">{g.software.map((x,i)=><li key={i}><b>{x.name}</b>{x.description&&<p>{x.description}</p>}</li>)}</ul></div>}
+    <div className="pkg-section"><Kicker>Laufzeit wählen</Kicker>
+      <div className="packages">{g.tiers.map(p=><article className="package" key={p.id}>
+        <h3>{p.durationLabel||'Laufzeit'}</h3>
+        <strong className="price">{p.priceLabel}</strong>
+        {p.features.length>0&&<ul>{p.features.map((f,i)=><li key={i}><Tick/>{f}</li>)}</ul>}
+        <button className="primary block" type="button" disabled={disabled||!p.bookable} onClick={()=>onPick(p)}>Diese Laufzeit buchen</button>
+      </article>)}</div></div>
+  </div>;
+}
 function Catalog({c,base}) {
   const [ids,setIds]=useState(['','','','','']);
   const [rows,setRows]=useState([[],[],[],[],[]]);
@@ -346,8 +365,9 @@ function Catalog({c,base}) {
   </>;
 }
 
-function Packages({c,session,access,refreshAccess,onChoosing}) {
+function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
   const [packages,setPackages]=useState(null);
+  const [groups,setGroups]=useState(null);
   const [selected,setSelected]=useState(null);
   const [busy,setBusy]=useState(false);
   const [problem,setProblem]=useState('');
@@ -357,7 +377,7 @@ function Packages({c,session,access,refreshAccess,onChoosing}) {
   const [historyVersion,setHistoryVersion]=useState(0);
   const idem=useRef(new Map());
   const inFlight=useRef(false);
-  function load() {setLoadProblem('');api.getPackages(c).then(setPackages,e=>setLoadProblem(e.message));}
+  function load() {setLoadProblem('');api.getCatalog(c).then(r=>{setPackages(r.packages);setGroups(r.groups);},e=>setLoadProblem(e.message));}
   useEffect(()=>{load();},[c]);
   useEffect(()=>{onChoosing?.(Boolean(selected));return ()=>onChoosing?.(false);},[selected]);
   async function submit() {
@@ -391,12 +411,15 @@ function Packages({c,session,access,refreshAccess,onChoosing}) {
     {packages?.length===0&&<p>Deine Verwaltung bietet derzeit keine Pakete an.</p>}
     {receipt&&<div className="receipt"><h3 role="status"><Tick/> {notice}</h3><InvoiceActions booking={receipt} demo={session.demo}/><a className="secondary" href="#buchungen">Zu meinen Buchungen</a></div>}
     <ErrorLine>{problem}</ErrorLine>
-    <div className="packages">{packages?.map(p=><article className="package" key={p.id}>
-      <h3>{p.title}</h3>{p.description&&<p>{p.description}</p>}
-      <strong className="price">{p.priceLabel}</strong>{p.durationLabel&&<p className="dur">{p.durationLabel}</p>}
-      {p.features.length>0&&<ul>{p.features.map((f,i)=><li key={i}><Tick/>{f}</li>)}</ul>}
-      <button className="secondary block" type="button" disabled={!p.bookable||!session.csrfToken||busy} onClick={()=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');}}>Paket auswählen</button>
-    </article>)}</div>
+    {groups&&(()=>{const g=groupId!=null?groups.find(x=>x.id===groupId):null;
+      if(groupId!=null&&!g)return <><p>Dieses Paket gibt es nicht mehr.</p><a className="secondary" href="#buchen">Alle Pakete</a></>;
+      if(g)return <PackageDetail g={g} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>;
+      return <div className="packages">{groups.map(g=>{const from=Math.min(...g.tiers.map(t=>t.monthly??Infinity));return <article className="package" key={g.id}>
+        <h3>{g.title}</h3>{g.type==='Testpaket'&&<span className="badge badge-amber">Testpaket</span>}{g.summary&&<p>{g.summary}</p>}
+        {Number.isFinite(from)&&<strong className="price">ab {money(from)} / Monat</strong>}
+        <p className="dur">Laufzeiten: {g.tiers.map(t=>t.months).filter(Boolean).join(', ')} Monate</p>
+        <a className="primary block" href={'#buchen/'+g.id}>Details und buchen</a>
+      </article>;})}</div>;})()}
   </div></section></>}</div>;
 }
 function InvoiceActions({booking,demo}) {

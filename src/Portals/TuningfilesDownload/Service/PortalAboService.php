@@ -50,6 +50,9 @@ final class PortalAboService
 
                 $rows[] = [
                     'id' => self::PACKAGE_PREFIX . $staffel->getId(),
+                    'groupId' => $auswahl->getId(),
+                    'months' => $staffel->getLaufzeitMonate(),
+                    'monthly' => (float) $staffel->getPreisMonatlich(),
                     'title' => (string) $auswahl->getName(),
                     'description' => $this->plain($auswahl->getBeschreibung()),
                     'priceLabel' => $this->money($staffel->getPreisMonatlich()) . ' / Monat',
@@ -242,6 +245,82 @@ final class PortalAboService
     private function months(int $months): string
     {
         return $months === 1 ? '1 Monat' : $months . ' Monate';
+    }
+
+    /**
+     * Paket-Details für die Detailseite (Daten aus Finanzen -> Abo -> Erstellen).
+     * Die Beschreibung kommt als Textblöcke, nie als HTML, damit nichts ungeprüft ins Portal gelangt.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function packageGroups(): array
+    {
+        $groups = [];
+        foreach ($this->entityManager->getRepository(AboAuswahl::class)->findBy(['aktiv' => true], ['id' => 'ASC']) as $auswahl) {
+            $software = [];
+            foreach ($auswahl->getSoftware() as $item) {
+                $software[] = [
+                    'name' => trim((string) $item->getName() . ' ' . (string) $item->getVersion()),
+                    'description' => mb_strimwidth($this->plain($item->getBeschreibung()), 0, 400, ' …'),
+                ];
+            }
+            $groups[] = [
+                'id' => $auswahl->getId(),
+                'title' => (string) $auswahl->getName(),
+                'type' => $auswahl->getArt() === 'trial' ? 'Testpaket' : 'Paket',
+                'summary' => mb_strimwidth($this->plain($auswahl->getBeschreibung()), 0, 180, ' …'),
+                'blocks' => $this->blocks($auswahl->getBeschreibung()),
+                'software' => $software,
+            ];
+        }
+
+        return $groups;
+    }
+
+    /** @return list<array{type: string, text: string}> */
+    private function blocks(?string $html): array
+    {
+        $html = trim((string) $html);
+        if ($html === '') {
+            return [];
+        }
+        $doc = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="UTF-8"><div>' . $html . '</div>', \LIBXML_NONET);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+
+        $blocks = [];
+        $walk = function (\DOMNode $node) use (&$walk, &$blocks): void {
+            foreach ($node->childNodes as $child) {
+                if (!$child instanceof \DOMElement) {
+                    $text = trim((string) preg_replace('/\s+/u', ' ', $child->textContent));
+                    if ($text !== '' && $node->nodeName === 'div') {
+                        $blocks[] = ['type' => 'p', 'text' => $text];
+                    }
+                    continue;
+                }
+                $name = strtolower($child->nodeName);
+                $text = trim((string) preg_replace('/\s+/u', ' ', $child->textContent));
+                if (in_array($name, ['ul', 'ol', 'div', 'section', 'blockquote', 'figure', 'table', 'tbody', 'thead', 'tr'], true)) {
+                    $walk($child);
+                } elseif ($text === '') {
+                    continue;
+                } elseif ($name === 'li' || $name === 'td') {
+                    $blocks[] = ['type' => 'li', 'text' => $text];
+                } elseif (preg_match('/^h[1-6]$/', $name)) {
+                    $blocks[] = ['type' => 'h', 'text' => $text];
+                } else {
+                    $blocks[] = ['type' => 'p', 'text' => $text];
+                }
+            }
+        };
+        $root = $doc->getElementsByTagName('div')->item(0);
+        if ($root !== null) {
+            $walk($root);
+        }
+
+        return array_slice($blocks, 0, 80);
     }
 
     private function plain(?string $html): string

@@ -73,3 +73,9 @@ main{padding:20px 16px 0;gap:20px}.layout,.checkout,.login-grid{grid-template-co
 .booking-facts{margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}.booking-facts div{display:flex;flex-direction:column;gap:4px}.booking-facts dt{font:700 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}.booking-facts dd{margin:0;color:var(--strong);font-weight:600;display:flex;flex-direction:column;gap:2px}.booking-facts small{color:var(--sub);font-weight:400;font-size:13px}
 .booking-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:16px}.booking-actions .invoice{flex:1}
 @media (max-width:900px){.booking-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.pkg-detail{display:flex;flex-direction:column;gap:24px}.back{color:var(--sub);font:700 13px var(--display);text-transform:uppercase;letter-spacing:.04em}.back:hover{color:var(--strong)}
+.pkg-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.prose{display:flex;flex-direction:column;gap:12px;color:var(--ink);line-height:1.6}.prose p{margin:0}.prose h3{font-size:18px;margin-top:6px}.prose ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.prose li{display:flex;gap:10px;align-items:flex-start}.prose li .ico{margin-top:4px;color:var(--ok)}
+.pkg-section{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line);padding-top:20px}
+.software{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.software li{border:1px solid var(--line);background:var(--sunken);padding:14px}.software p{margin:6px 0 0;color:var(--sub);font-size:14px}
