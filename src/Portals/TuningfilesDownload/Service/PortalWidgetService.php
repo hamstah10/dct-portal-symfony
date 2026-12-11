@@ -52,7 +52,7 @@ final class PortalWidgetService
         'privacyUrl' => ['url'],
         'privacyTextHtml' => ['textarea', 20000],
         'redirectAfterSubmit' => ['url'],
-        'allowedDomains' => ['textarea', 2000],
+        'allowedDomains' => ['domain'],
         'sendTrackingEvents' => ['bool'],
         'showPerformanceChart' => ['bool'],
     ];
@@ -166,6 +166,7 @@ final class PortalWidgetService
             $getter = ($type === 'bool' ? 'is' : 'get') . ucfirst($field);
             $values[$field] = $widget->{$getter}();
         }
+        $values['allowedDomains'] = $this->baseDomain($widget);
 
         $url = $this->url('app_website_widget_show', $widget);
         $script = $this->url('app_website_widget_embed_js', $widget);
@@ -212,6 +213,9 @@ final class PortalWidgetService
         if ($mode === WebsiteWidgetConfig::RECIPIENT_EMAIL_CUSTOM && ($custom === null || $custom === '') && !isset($errors['customRecipientEmail'])) {
             $errors['customRecipientEmail'] = 'Bitte eine Empfänger-E-Mail angeben.';
         }
+        if (!array_key_exists('allowedDomains', $clean) && !isset($errors['allowedDomains']) && $this->baseDomain($widget) === '') {
+            $errors['allowedDomains'] = 'Bitte die Domain deiner Website angeben.';
+        }
         if ($errors !== []) {
             return $errors;
         }
@@ -243,6 +247,9 @@ final class PortalWidgetService
             return ['Ungültiger Wert.'];
         }
         $value = trim((string) $value);
+        if ($type === 'domain') {
+            return $this->cleanDomain($value);
+        }
 
         return match ($type) {
             'text' => mb_strlen($value) > ($spec[1] ?? 255) ? ['Der Text ist zu lang.'] : $value,
@@ -255,6 +262,39 @@ final class PortalWidgetService
             'icon' => in_array($value, ['white', 'black'], true) ? $value : ['Ungültige Auswahl.'],
             default => ['Ungültiger Wert.'],
         };
+    }
+
+    /**
+     * Genau eine Domain, Pflicht. Gespeichert wird sie mit und ohne "www.",
+     * weil der Widget-Check den Hostnamen exakt vergleicht.
+     *
+     * @return string|array{0: string}
+     */
+    private function cleanDomain(string $value): string|array
+    {
+        if ($value === '') {
+            return ['Bitte die Domain deiner Website angeben.'];
+        }
+        if (preg_match('/[\s,;]/', $value)) {
+            return ['Bitte genau eine Domain angeben.'];
+        }
+        $host = strtolower($value);
+        $host = preg_replace('~^[a-z][a-z0-9+.-]*://~', '', $host) ?? '';
+        $host = preg_replace('~[/?#].*$~', '', $host) ?? '';
+        $host = preg_replace('~:\d+$~', '', $host) ?? '';
+        $host = preg_replace('~^www\.~', '', rtrim($host, '.')) ?? '';
+        if (strlen($host) > 253 || !preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/', $host)) {
+            return ['Bitte eine gültige Domain angeben, z. B. meine-website.de.'];
+        }
+
+        return $host . "\nwww." . $host;
+    }
+
+    private function baseDomain(WebsiteWidgetConfig $widget): string
+    {
+        $first = $widget->getAllowedDomainPatterns()[0] ?? '';
+
+        return (string) preg_replace('~^www\.~', '', $first);
     }
 
     /** @param array<string, string> $choices */

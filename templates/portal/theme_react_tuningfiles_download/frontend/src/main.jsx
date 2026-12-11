@@ -266,7 +266,7 @@ function WidgetPage({c,session,onSession}) {
         <Check label="Datenschutz-Checkbox ist Pflicht" checked={v.privacyRequired} onChange={x=>set('privacyRequired',x)}/>
         <div className="wgrid">{text('privacyUrl','Link zur Datenschutzerklärung',{type:'url',max:500,placeholder:'https://'})}</div>
         {area('privacyTextHtml','Text an der Datenschutz-Checkbox',{rows:3,hint:'Optional, HTML erlaubt.'})}
-        {area('allowedDomains','Erlaubte Domains',{rows:3,placeholder:'meine-website.de\nwww.meine-website.de',hint:'Eine Domain pro Zeile. Leer lassen, um das Widget überall zu erlauben.'})}
+        <div className="wgrid"><Field label="Domain deiner Website *" error={err.allowedDomains} hint="Pflicht. Genau eine Domain, z. B. meine-website.de. Die Variante mit www. ist automatisch erlaubt."><input type="text" required value={v.allowedDomains??''} onChange={e=>set('allowedDomains',e.target.value)} maxLength={253} placeholder="meine-website.de" inputMode="url" autoComplete="off"/></Field></div>
         <Check label="Tracking-Events senden" checked={v.sendTrackingEvents} onChange={x=>set('sendTrackingEvents',x)}/>
       </div></section>
       <div className="savebar">
