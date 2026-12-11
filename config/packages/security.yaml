@@ -19,6 +19,8 @@ security:
             id: App\Portals\Srfile\Security\SrfilePortalUserProvider
         no1tuningfiles_customer_provider:
             id: App\Portals\No1tuningfiles\Security\No1tuningfilesPortalUserProvider
+        tuningfiles_download_customer_provider:
+            id: App\Portals\TuningfilesDownload\Security\TuningfilesDownloadPortalUserProvider
 
     firewalls:
         dev:
@@ -73,6 +75,20 @@ security:
                 path: /
             logout:
                 path: cpt_portal_logout
+        tuningfiles_download_portal:
+            lazy: true
+            provider: tuningfiles_download_customer_provider
+            request_matcher: App\Portals\TuningfilesDownload\Security\TuningfilesDownloadPortalRequestMatcher
+            login_link:
+                check_route: tfdl_portal_login_check
+                signature_properties: [userIdentifier, lastLoginTimestamp]
+                lifetime: 900
+                max_uses: 1
+                success_handler: App\Portals\TuningfilesDownload\Security\LoginLinkSuccessHandler
+                failure_handler: App\Portals\TuningfilesDownload\Security\LoginLinkFailureHandler
+            logout:
+                path: tfdl_portal_logout
+                target: /
         customer_widget:
             lazy: true
             pattern: ^/kunden-widget

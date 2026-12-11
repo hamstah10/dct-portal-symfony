@@ -1,10 +1,10 @@
 {
-  "session": null,
-  "packages": null,
-  "access": null,
-  "bookings": null,
-  "vehicleBase": null,
-  "loginRequest": null,
-  "demoVehicleBase": null,
+  "session": "/api/portal/session",
+  "packages": "/api/portal/pakete",
+  "access": "/api/portal/zugang",
+  "bookings": "/api/portal/buchungen",
+  "vehicleBase": "/api/portal/fahrzeuge",
+  "loginRequest": "/api/portal/anmeldelink",
+  "demoVehicleBase": "/api/portal/demo-fahrzeuge",
   "configurationOrigins": []
 }

@@ -1,0 +1,232 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portals\TuningfilesDownload\Service;
+
+use App\Entity\Abo;
+use App\Entity\AboAuswahl;
+use App\Entity\AboAuswahlPreisstaffel;
+use App\Entity\Kunde;
+use Doctrine\ORM\EntityManagerInterface;
+
+/**
+ * Pakete, Zugang und Buchungen des Buchungsportals auf Basis der Abos
+ * (AboAuswahl + Preisstaffel) aus der Verwaltung.
+ *
+ * Ablauf: Kunde bucht im Portal -> neues Abo mit Status "angefragt".
+ * Die Verwaltung setzt das Abo auf "aktiv" (= Rechnung bestätigt) und trägt
+ * optional einen Link ein, der im Portal als "Paket konfigurieren" erscheint.
+ */
+final class PortalAboService
+{
+    public const STATUS_REQUESTED = 'angefragt';
+    public const STATUS_ACTIVE = 'aktiv';
+    private const PACKAGE_PREFIX = 'staffel-';
+
+    public function __construct(private readonly EntityManagerInterface $entityManager)
+    {
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function packages(Kunde $customer): array
+    {
+        $open = [];
+        foreach ($this->abos($customer) as $abo) {
+            if ($this->isOpen($abo) && $abo->getPreisstaffel()?->getId() !== null) {
+                $open[$abo->getPreisstaffel()->getId()] = true;
+            }
+        }
+
+        $rows = [];
+        foreach ($this->entityManager->getRepository(AboAuswahl::class)->findBy(['aktiv' => true], ['id' => 'ASC']) as $auswahl) {
+            $staffeln = $auswahl->getPreisstaffeln()->toArray();
+            usort($staffeln, static fn (AboAuswahlPreisstaffel $a, AboAuswahlPreisstaffel $b) => $a->getLaufzeitMonate() <=> $b->getLaufzeitMonate());
+            foreach ($staffeln as $staffel) {
+                $features = [];
+                if ($staffel->getPreisEinrichtung() !== null && (float) $staffel->getPreisEinrichtung() > 0) {
+                    $features[] = 'Einrichtung einmalig ' . $this->money($staffel->getPreisEinrichtung());
+                }
+                if ($staffel->getPreisJaehrlich() !== null && (float) $staffel->getPreisJaehrlich() > 0) {
+                    $features[] = 'Bei jährlicher Zahlung ' . $this->money($staffel->getPreisJaehrlich()) . ' / Monat';
+                }
+                $features[] = 'Gesamt ' . $this->money($this->totalPrice($staffel)) . ' für ' . $this->months($staffel->getLaufzeitMonate());
+
+                $rows[] = [
+                    'id' => self::PACKAGE_PREFIX . $staffel->getId(),
+                    'title' => (string) $auswahl->getName(),
+                    'description' => $this->plain($auswahl->getBeschreibung()),
+                    'priceLabel' => $this->money($staffel->getPreisMonatlich()) . ' / Monat',
+                    'durationLabel' => $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit',
+                    'features' => $features,
+                    'bookable' => !isset($open[$staffel->getId()]),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @return array<string, mixed> */
+    public function access(Kunde $customer): array
+    {
+        $now = new \DateTimeImmutable();
+        $active = null;
+        $pending = false;
+        $expired = false;
+        foreach ($this->abos($customer) as $abo) {
+            if ($abo->getStatus() === self::STATUS_ACTIVE && ($abo->getEndDatum() === null || $abo->getEndDatum() > $now)) {
+                if ($active === null || ($active->getEndDatum() !== null && ($abo->getEndDatum() === null || $abo->getEndDatum() > $active->getEndDatum()))) {
+                    $active = $abo;
+                }
+            } elseif ($abo->getStatus() === self::STATUS_REQUESTED) {
+                $pending = true;
+            } else {
+                $expired = true;
+            }
+        }
+
+        if ($active instanceof Abo) {
+            $link = trim((string) $active->getLink());
+
+            return [
+                'status' => 'active',
+                'validUntil' => $active->getEndDatum()?->format(\DATE_ATOM),
+                'invoiceApproval' => 'confirmed',
+                'configuration' => $link !== '' ? ['status' => 'ready', 'url' => $link, 'emailStatus' => null] : null,
+            ];
+        }
+
+        return [
+            'status' => $pending ? 'pending' : ($expired ? 'expired' : 'inactive'),
+            'validUntil' => null,
+            'invoiceApproval' => 'pending',
+            'configuration' => null,
+        ];
+    }
+
+    public function hasActiveAccess(Kunde $customer): bool
+    {
+        return $this->access($customer)['status'] === 'active';
+    }
+
+    /** @return list<array<string, mixed>> */
+    public function bookings(Kunde $customer): array
+    {
+        $abos = $this->abos($customer);
+        usort($abos, static fn (Abo $a, Abo $b) => $b->getCreatedAt() <=> $a->getCreatedAt());
+
+        return array_map(fn (Abo $abo) => $this->booking($abo), $abos);
+    }
+
+    /**
+     * @return array{0: int, 1: array<string, mixed>|string} HTTP-Status und Buchung oder Fehlermeldung
+     */
+    public function book(Kunde $customer, string $packageId): array
+    {
+        if (!str_starts_with($packageId, self::PACKAGE_PREFIX) || !ctype_digit(substr($packageId, strlen(self::PACKAGE_PREFIX)))) {
+            return [422, 'Unbekanntes Paket.'];
+        }
+        $staffel = $this->entityManager->getRepository(AboAuswahlPreisstaffel::class)->find((int) substr($packageId, strlen(self::PACKAGE_PREFIX)));
+        if (!$staffel instanceof AboAuswahlPreisstaffel || !$staffel->getAboAuswahl()?->isAktiv()) {
+            return [422, 'Dieses Paket kann nicht gebucht werden.'];
+        }
+        foreach ($this->abos($customer) as $abo) {
+            if ($this->isOpen($abo) && $abo->getPreisstaffel()?->getId() === $staffel->getId()) {
+                return [409, 'Eine Buchung für dieses Paket ist bereits vorhanden.'];
+            }
+        }
+
+        $start = new \DateTimeImmutable();
+        $abo = (new Abo())
+            ->setKunde($customer)
+            ->setPreisstaffel($staffel)
+            ->setLeistungen((string) $staffel->getAboAuswahl()->getName() . ' (' . $this->months($staffel->getLaufzeitMonate()) . ')')
+            ->setStatus(self::STATUS_REQUESTED)
+            ->setZahlweise('monatlich')
+            ->setPreis($this->totalPrice($staffel))
+            ->setStartDatum($start)
+            ->setEndDatum($start->modify('+' . max(1, $staffel->getLaufzeitMonate()) . ' months'))
+            ->setNotizen('Gebucht über buchung.tuningfiles-download.com am ' . $start->format('d.m.Y H:i') . '. Auf Rechnung, Status nach Rechnungsfreigabe auf "aktiv" setzen.');
+
+        $this->entityManager->persist($abo);
+        $this->entityManager->flush();
+
+        return [201, $this->booking($abo)];
+    }
+
+    public function findBookingForCustomer(Kunde $customer, int $aboId): ?array
+    {
+        foreach ($this->abos($customer) as $abo) {
+            if ($abo->getId() === $aboId) {
+                return $this->booking($abo);
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<Abo> */
+    private function abos(Kunde $customer): array
+    {
+        return array_values(array_filter(
+            $this->entityManager->getRepository(Abo::class)->findBy(['kunde' => $customer]),
+            static fn (Abo $abo) => $abo->getAboAuswahl() !== null,
+        ));
+    }
+
+    private function isOpen(Abo $abo): bool
+    {
+        if ($abo->getStatus() === self::STATUS_REQUESTED) {
+            return true;
+        }
+
+        return $abo->getStatus() === self::STATUS_ACTIVE && ($abo->getEndDatum() === null || $abo->getEndDatum() > new \DateTimeImmutable());
+    }
+
+    /** @return array<string, mixed> */
+    private function booking(Abo $abo): array
+    {
+        $staffel = $abo->getPreisstaffel();
+        $status = match (true) {
+            $abo->getStatus() === self::STATUS_REQUESTED => 'pending',
+            $this->isOpen($abo) => 'active',
+            default => 'expired',
+        };
+
+        return [
+            'id' => 'abo-' . $abo->getId(),
+            'status' => $status,
+            'packageTitle' => (string) $abo->getAboAuswahl()?->getName(),
+            'priceLabel' => $staffel ? $this->money($staffel->getPreisMonatlich()) . ' / Monat' : $this->money($abo->getPreis()),
+            'durationLabel' => $staffel ? $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit' : '',
+            'createdAt' => $abo->getCreatedAt()?->format(\DATE_ATOM),
+            'paymentStatus' => null,
+            'invoice' => null,
+        ];
+    }
+
+    private function totalPrice(AboAuswahlPreisstaffel $staffel): string
+    {
+        $total = (float) $staffel->getPreisMonatlich() * max(1, $staffel->getLaufzeitMonate()) + (float) $staffel->getPreisEinrichtung();
+
+        return number_format($total, 2, '.', '');
+    }
+
+    private function money(?string $value): string
+    {
+        return number_format((float) $value, 2, ',', '.') . ' €';
+    }
+
+    private function months(int $months): string
+    {
+        return $months === 1 ? '1 Monat' : $months . ' Monate';
+    }
+
+    private function plain(?string $html): string
+    {
+        $text = html_entity_decode(strip_tags(str_replace(['</li>', '<br>', '<br/>', '<br />', '</p>'], ' ', (string) $html)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return trim((string) preg_replace('/\s+/u', ' ', $text));
+    }
+}

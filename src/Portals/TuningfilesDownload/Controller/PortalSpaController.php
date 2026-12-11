@@ -38,7 +38,7 @@ final class PortalSpaController extends AbstractController
         return new BinaryFileResponse($this->assetPath('logo.png'));
     }
 
-    #[Route('/{path}', name: 'tfdl_portal_spa', requirements: ['path' => '.*'], defaults: ['path' => ''], methods: ['GET'], priority: -100)]
+    #[Route('/{path}', name: 'tfdl_portal_spa', requirements: ['path' => '(?!api/).*'], defaults: ['path' => ''], methods: ['GET'], priority: -100)]
     public function spa(): Response
     {
         $html = str_replace(

@@ -61,6 +61,7 @@ final class AboCrudController extends AbstractCrudController
             DateTimeField::new('startDatum'),
             DateTimeField::new('endDatum'),
             ChoiceField::new('status')->setChoices([
+                'Angefragt (Buchungsportal)' => 'angefragt',
                 'Aktiv' => 'aktiv',
                 'Pausiert' => 'pausiert',
                 'Gekuendigt' => 'gekuendigt',
