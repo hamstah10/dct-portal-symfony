@@ -117,7 +117,9 @@
                                 <td>{{ log.source|title }}</td>
                                 <td>{{ log.vehicleDataPool ?: '–' }}</td>
                                 <td>
-                                    <span class="badge text-bg-{{ log.status == 'imported' ? 'success' : 'secondary' }}">{{ log.status|title }}</span>
+                                    {% set statusLabels = { imported: 'Importiert', queued: 'Wartet', running: 'Läuft', failed: 'Fehlgeschlagen' } %}
+                                    <span class="badge text-bg-{{ log.status == 'imported' ? 'success' : (log.status == 'failed' ? 'danger' : (log.status == 'running' ? 'primary' : 'secondary')) }}"{% if log.status in ['queued', 'running'] %} data-import-active="1"{% endif %} title="{{ log.message|e('html_attr') }}">{{ statusLabels[log.status] ?? log.status|title }}</span>
+                                    {% if log.status == 'failed' and log.message %}<div class="small text-danger">{{ log.message }}</div>{% endif %}
                                 </td>
                                 <td>{{ log.brandCount }}</td>
                                 <td class="text-end">
@@ -134,4 +136,9 @@
         </div>
     {% endif %}
 </div>
+    <script id="tfd-import-autorefresh">
+        if (document.querySelector('[data-import-active]')) {
+            setTimeout(function () { window.location.reload(); }, 8000);
+        }
+    </script>
 {% endblock %}

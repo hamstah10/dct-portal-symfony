@@ -15,19 +15,22 @@ use Symfony\Component\Process\Process;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Anzeige der Scraper-Ausgaben je Anbieter (olsx, dyno). Die Quelldaten werden einmal je Änderung in
+ * Anzeige der Scraper-Ausgaben je Anbieter (olsx, dyno, td, truck_chiptuningfiles, sedox). Die Quelldaten werden einmal je Änderung in
  * eine Übersicht und eine Datei pro Marke aufgeteilt. Anfragen lesen nur die kleinen Dateien.
  */
 final class ScraperDataController extends AbstractController
 {
     private const TYPES = ['car', 'truck', 'moto', 'atv', 'agricultural', 'boat', 'jetski'];
-    private const PROVIDERS = ['olsx', 'dyno', 'truck_chiptuningfiles', 'td'];
+    private const PROVIDERS = ['olsx', 'dyno', 'truck_chiptuningfiles', 'td', 'sedox'];
 
     /** Typen, für die die Tuning-Datenbank (TD) Ordner hat (data/output/tuning_datenbank/<typ>). */
     private const TD_TYPES = ['car'];
 
     /** Typen, für die truck_chiptuningfiles Ordner hat (data/output/truck_chiptuningfiles/<typ>). */
     private const TRUCK_CHIPTUNINGFILES_TYPES = ['car', 'truck', 'agricultural'];
+
+    /** Typen, für die der Sedox-Katalog Ordner hat (data/output/sedox_catalogue/<typ>). */
+    private const SEDOX_TYPES = ['agricultural', 'moto', 'truck'];
 
     /** Version der Übersicht. Ändert sich das Format, wird neu aufgeteilt. */
     private const SCHEMA = 2;
@@ -143,6 +146,15 @@ final class ScraperDataController extends AbstractController
             return $dir;
         }
 
+        if ('sedox' === $provider) {
+            $dir = $base . '/sedox_catalogue/' . $type;
+            if (!is_dir($dir)) {
+                throw new NotFoundHttpException('Keine Sedox-Daten für diesen Typ gefunden.');
+            }
+
+            return $dir;
+        }
+
         if ('truck_chiptuningfiles' === $provider) {
             $dir = $base . '/truck_chiptuningfiles/' . $type;
             if (!is_dir($dir)) {
@@ -181,6 +193,7 @@ final class ScraperDataController extends AbstractController
             'dyno' => 'dyno',
             'truck_chiptuningfiles' => 'truck_chiptuningfiles/' . $type,
             'td' => 'td',
+            'sedox' => 'sedox/' . $type,
             default => $type,
         };
 
@@ -201,6 +214,9 @@ final class ScraperDataController extends AbstractController
         }
         if ('td' === $provider && !in_array($type, self::TD_TYPES, true)) {
             throw new NotFoundHttpException('Für die Tuning-Datenbank gibt es nur den Typ Pkw.');
+        }
+        if ('sedox' === $provider && !in_array($type, self::SEDOX_TYPES, true)) {
+            throw new NotFoundHttpException('Unbekannter Typ.');
         }
         if ('truck_chiptuningfiles' === $provider && !in_array($type, self::TRUCK_CHIPTUNINGFILES_TYPES, true)) {
             throw new NotFoundHttpException('Unbekannter Typ.');

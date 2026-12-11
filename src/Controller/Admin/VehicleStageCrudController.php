@@ -5,6 +5,10 @@ namespace App\Controller\Admin;
 use App\EasyAdmin\Field\CkEditor5Field;
 use App\Entity\MediaAsset;
 use App\Entity\VehicleStage;
+use App\Entity\VehicleStageHardware;
+use App\Entity\User;
+use App\Form\VehicleStageHardwareType;
+use App\Service\Hardware\HardwareSuggestionExtractor;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
@@ -16,6 +20,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\KeyValueStore;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\BooleanField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\CollectionField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\ChoiceField;
@@ -36,6 +41,7 @@ final class VehicleStageCrudController extends AbstractCrudController
         private readonly Connection $connection,
         private readonly AdminUrlGenerator $adminUrlGenerator,
         private readonly EntityManagerInterface $entityManager,
+        private readonly HardwareSuggestionExtractor $hardwareSuggestionExtractor,
     ) {
     }
 
@@ -102,6 +108,25 @@ final class VehicleStageCrudController extends AbstractCrudController
         $source = $this->entityManager->getRepository(VehicleStage::class)->find($copyFromId);
         if (!$source instanceof VehicleStage) {
             return $entity;
+        }
+
+        foreach ($source->getHardwareItems() as $item) {
+            $entity->addHardwareItem(
+                (new VehicleStageHardware())
+                    ->setPart($item->getPart())
+                    ->setCustomCategory($item->getCustomCategory())
+                    ->setCustomName($item->getCustomName())
+                    ->setCustomManufacturer($item->getCustomManufacturer())
+                    ->setCustomPartNumber($item->getCustomPartNumber())
+                    ->setQuantity($item->getQuantity())
+                    ->setPriceOverride($item->getPriceOverride())
+                    ->setHpGain($item->getHpGain())
+                    ->setNecessity($item->getNecessity())
+                    ->setNote($item->getNote())
+                    ->setSorting($item->getSorting())
+                    ->setSource($item->getSource())
+                    ->setSourceRef($item->getSourceRef())
+            );
         }
 
         return $entity
@@ -243,6 +268,15 @@ final class VehicleStageCrudController extends AbstractCrudController
                 ->hideOnIndex()
                 ->setHelp('Optional: manueller Pfad, falls kein Media-Asset ausgewaehlt ist.'),
             BooleanField::new('active'),
+            TextField::new('hardwareSummary', 'Hardware')->onlyOnIndex(),
+            CollectionField::new('hardwareItems', 'Hardware')
+                ->onlyOnForms()
+                ->setEntryType(VehicleStageHardwareType::class)
+                ->allowAdd()
+                ->allowDelete()
+                ->renderExpanded()
+                ->setFormTypeOption('by_reference', false)
+                ->setHelp('Katalogteil wählen oder frei eintragen. Vorschläge aus den Motor-Daten stehen unten im Abschnitt „Hardware aus Motor-Daten“.'),
         ];
     }
 
@@ -324,6 +358,16 @@ final class VehicleStageCrudController extends AbstractCrudController
         $responseParameters = parent::configureResponseParameters($responseParameters);
 
         $pageName = (string) $responseParameters->get('pageName');
+        if (Crud::PAGE_EDIT === $pageName) {
+            $stage = $responseParameters->get('entity')?->getInstance();
+            if ($stage instanceof VehicleStage && null !== $stage->getId()) {
+                $user = $this->getUser();
+                $responseParameters->set('hardwareSuggestions', $this->hardwareSuggestionExtractor->suggestionsForStage($stage, $user instanceof User ? $user : null));
+            }
+
+            return $responseParameters;
+        }
+
         if (Crud::PAGE_INDEX !== $pageName) {
             return $responseParameters;
         }

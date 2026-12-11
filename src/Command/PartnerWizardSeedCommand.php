@@ -20,6 +20,8 @@ use Tfd\PartnerWizardBundle\Entity\PartnerWizardQuestion;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardQuestionOption;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardStep;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardTool;
+use Tfd\PartnerWizardBundle\Service\PartnerWizardServiceCatalog;
+use Tfd\PartnerWizardBundle\Service\PartnerWizardFeatureService;
 
 #[AsCommand(
     name: 'app:partner-wizard:seed',
@@ -31,6 +33,8 @@ final class PartnerWizardSeedCommand extends Command
         private readonly EntityManagerInterface $entityManager,
         private readonly VehicleTypeRepository $vehicleTypeRepository,
         private readonly ToolManufacturerRepository $toolManufacturerRepository,
+        private readonly PartnerWizardServiceCatalog $serviceCatalog,
+        private readonly PartnerWizardFeatureService $featureService,
     ) {
         parent::__construct();
     }
@@ -72,7 +76,7 @@ final class PartnerWizardSeedCommand extends Command
             ->setTheme($preset['theme'])
             ->setToolRequired(true)
             ->setDefaultVehiclePrice(399)
-            ->setEnabledServices(['stage1', 'stage2', 'eco', 'adblue', 'dpf', 'agr', 'vmax', 'pops', 'hardcut', 'dsg', 'diagnose', 'coding'])
+            ->setEnabledServices($this->serviceCatalog->resolve(array_keys(PartnerWizardServiceCatalog::DEFAULTS)))
             ->setPrivacyNotice('Mit dem Absenden erklärst du dich einverstanden, dass wir deine Angaben zur Bearbeitung der Anfrage speichern und dich kontaktieren.')
             ->setToolDisclaimer('Die Tool-Empfehlung ist eine erste Orientierung. Vor dem Kauf müssen Fahrzeuge, Steuergeräte und Protokolle konkret geprüft werden.')
             ->setSendNotificationEmail(false)
@@ -218,7 +222,7 @@ final class PartnerWizardSeedCommand extends Command
                 ->setName($definition['name'])
                 ->setDescription($definition['description'])
                 ->setLevel($definition['level'])
-                ->setRecommendedForServices($definition['services'])
+                ->setRecommendedForServices($this->serviceCatalog->resolve($definition['services']))
                 ->setPriority($definition['priority'])
                 ->setActive(true);
 
@@ -347,10 +351,10 @@ final class PartnerWizardSeedCommand extends Command
                 ->setMaxVehiclesPerMonth($definition['max'])
                 ->setRequiredGoals($definition['goals'])
                 ->setRequiredExperience($definition['experience'])
-                ->setFeatures($definition['features'])
                 ->setCtaLabel($definition['cta'])
                 ->setPriority($definition['priority'])
                 ->setActive(true);
+            $this->featureService->assignByTitles($package, $definition['features']);
 
             foreach ($package->getRecommendedVehicleCategories()->toArray() as $vehicleType) {
                 $package->removeRecommendedVehicleCategory($vehicleType);
@@ -406,7 +410,7 @@ final class PartnerWizardSeedCommand extends Command
             }
 
             $combination
-                ->setServices($definition['services'])
+                ->setServices($this->serviceCatalog->resolve($definition['services']))
                 ->setPriority($definition['priority'])
                 ->setActive(true);
 
@@ -481,22 +485,9 @@ final class PartnerWizardSeedCommand extends Command
                 'key' => 'offerVolume', 'label' => 'Angebot & Volumen', 'type' => 'questions', 'priority' => 30,
                 'questions' => [
                     [
-                        'answerKey' => 'services', 'title' => 'Welche Leistungen willst du anbieten?', 'questionType' => 'generic',
+                        'answerKey' => 'services', 'title' => 'Welche Leistungen willst du anbieten?', 'questionType' => 'service',
                         'multiSelect' => true, 'priority' => 10,
-                        'options' => [
-                            ['value' => 'stage1', 'title' => 'Stage 1', 'text' => 'Leistungsoptimierung für Kundenfahrzeuge.'],
-                            ['value' => 'stage2', 'title' => 'Stage 2', 'text' => 'Erweiterte Optimierungen und Umbauten.'],
-                            ['value' => 'eco', 'title' => 'Eco Tuning', 'text' => 'Verbrauchsoptimierte Abstimmung.'],
-                            ['value' => 'adblue', 'title' => 'AdBlue OFF', 'text' => 'SCR/AdBlue-bezogene Anfragen.'],
-                            ['value' => 'dpf', 'title' => 'DPF OFF', 'text' => 'DPF-bezogene Anfragen.'],
-                            ['value' => 'agr', 'title' => 'AGR OFF', 'text' => 'AGR-bezogene Anfragen.'],
-                            ['value' => 'vmax', 'title' => 'VMax OFF', 'text' => 'VMax-bezogene Anfragen.'],
-                            ['value' => 'pops', 'title' => 'Pops & Bangs', 'text' => 'Sound- und Motorsport-Features.'],
-                            ['value' => 'hardcut', 'title' => 'Hardcut', 'text' => 'Hardcut / Drehzahlbegrenzung.'],
-                            ['value' => 'dsg', 'title' => 'DSG / Getriebe', 'text' => 'Getriebe- und DSG-Anpassungen.'],
-                            ['value' => 'diagnose', 'title' => 'Diagnose', 'text' => 'Diagnose- und Fehlersuche-Anfragen.'],
-                            ['value' => 'coding', 'title' => 'Codierung', 'text' => 'Codierungs- und Anpassungs-Anfragen.'],
-                        ],
+                        'options' => [], // Antworten = aktive Leistungen des Clients
                     ],
                     [
                         'answerKey' => 'website', 'title' => 'Welche Website möchtest du anbieten?', 'questionType' => 'generic',

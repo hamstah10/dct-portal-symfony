@@ -134,6 +134,7 @@ final class EcuOptionMasterCrudController extends AbstractCrudController
                 ->hideOnIndex()
                 ->setFormTypeOptions(['attr' => ['list' => 'ecu-module-slug-list', 'autocomplete' => 'off']])
                 ->setHelp($this->buildModuleSlugDatalist()),
+            TextareaField::new('aliases', 'Nomenklatur (Aliase)')->setHelp('Alternative Bezeichnungen aus Scrapern/Anbietern, eine pro Zeile. Passende Optionen werden beim Import dieser Master-Option zugeordnet.')->hideOnIndex(),
             TextareaField::new('description')->hideOnIndex(),
         ];
     }

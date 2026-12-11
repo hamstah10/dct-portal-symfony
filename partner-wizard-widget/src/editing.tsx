@@ -18,6 +18,8 @@ export type EditRequest = {
   multiline?: boolean;
   /** Feld darf leer sein. */
   nullable?: boolean;
+  /** WYSIWYG-Editor (fett, kursiv, Listen) statt Textfeld; Wert ist HTML. */
+  rich?: boolean;
 };
 
 export type PendingChange = { target: EditTarget; value: string | null };
@@ -74,8 +76,25 @@ function editableProps(onOpen: () => void, isPending: boolean, extraClass?: stri
   };
 }
 
+/**
+ * Text bleibt normal anklickbar (z. B. Navigations-Buttons), bearbeitet wird über einen
+ * separaten Stift daneben. Sonst würde der Klick auf den Text die Button-Aktion blockieren.
+ */
+function PencilText({ text, onOpen, isPending }: { text: React.ReactNode; onOpen: () => void; isPending: boolean }) {
+  return (
+    <>
+      <span className={['tfdEdit__plain', isPending ? 'tfdEdit__plain--pending' : ''].filter(Boolean).join(' ')}>{text}</span>
+      <span {...editableProps(onOpen, isPending, 'tfdEdit__pencil')} title="Text bearbeiten" aria-label="Text bearbeiten">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M4 20h4L18.5 9.5l-4-4L4 16v4zM14.5 5.5l4 4" />
+        </svg>
+      </span>
+    </>
+  );
+}
+
 /** Fester UI-Text über seinen Schlüssel (labels.de.json). */
-export function Txt({ k, vars }: { k: string; vars?: Record<string, string | number> }) {
+export function Txt({ k, vars, pencil }: { k: string; vars?: Record<string, string | number>; pencil?: boolean }) {
   const edit = useEdit();
   const text = edit.t(k, vars);
   if (!edit.enabled) return <>{text}</>;
@@ -83,20 +102,68 @@ export function Txt({ k, vars }: { k: string; vars?: Record<string, string | num
   const definition = LABEL_DEFINITIONS[k];
   const isPending = targetId({ target: 'label', key: k }) in edit.pending;
 
-  return (
-    <span
-      {...editableProps(() => edit.open({
-        target: { target: 'label', key: k },
-        title: definition ? `${definition.group}: ${definition.label}` : k,
-        current: edit.raw(k),
-        defaultValue: definition?.default,
-        multiline: definition?.multiline,
-        nullable: true,
-      }), isPending)}
-    >
-      {text || <em className="tfdEdit__empty">(leer)</em>}
-    </span>
-  );
+  const open = () => edit.open({
+    target: { target: 'label', key: k },
+    title: definition ? `${definition.group}: ${definition.label}` : k,
+    current: edit.raw(k),
+    defaultValue: definition?.default,
+    multiline: definition?.multiline,
+    nullable: true,
+  });
+  const shown = text || <em className="tfdEdit__empty">(leer)</em>;
+
+  if (pencil) return <PencilText text={shown} onOpen={open} isPending={isPending} />;
+
+  return <span {...editableProps(open, isPending)}>{shown}</span>;
+}
+
+const RICH_ALLOWED_TAGS = new Set(['P', 'BR', 'STRONG', 'B', 'EM', 'I', 'U', 'UL', 'OL', 'LI']);
+const RICH_DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT']);
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** Ob ein Text HTML-Formatierung enthält (sonst wird er als Klartext mit Zeilenumbrüchen behandelt). */
+export function isRichHtml(value: string): boolean {
+  return /<\/?(p|br|strong|b|em|i|u|ul|ol|li)\b/i.test(value);
+}
+
+/**
+ * Erlaubt nur einfache Formatierung ohne Attribute – identisch zur Server-Seite
+ * (PartnerWizardRichText). Klartext wird escaped, Zeilenumbrüche werden zu <br>.
+ */
+export function sanitizeRichHtml(value: string | null | undefined): string {
+  const input = value ?? '';
+  if (!isRichHtml(input)) return escapeHtml(input).replace(/\r?\n/g, '<br>');
+  if (typeof DOMParser === 'undefined') return escapeHtml(input.replace(/<[^>]*>/g, ''));
+
+  const doc = new DOMParser().parseFromString(`<div>${input}</div>`, 'text/html');
+  const root = doc.body.firstElementChild as HTMLElement | null;
+  if (!root) return '';
+
+  const clean = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.textContent ?? '');
+    if (node.nodeType !== Node.ELEMENT_NODE) return '';
+    const element = node as HTMLElement;
+    if (RICH_DROP_TAGS.has(element.tagName)) return '';
+    const inner = Array.from(element.childNodes).map(clean).join('');
+    if (!RICH_ALLOWED_TAGS.has(element.tagName)) return inner;
+    const tag = element.tagName.toLowerCase();
+    return tag === 'br' ? '<br>' : `<${tag}>${inner}</${tag}>`;
+  };
+
+  return Array.from(root.childNodes).map(clean).join('');
+}
+
+function richIsEmpty(html: string): boolean {
+  return html.replace(/<[^>]*>/g, '').replace(/&nbsp;|\u00a0/g, ' ').trim() === '';
+}
+
+/** Formatierten Beschreibungstext (HTML aus Admin/Editor) sicher ausgeben. */
+export function RichText({ value, className }: { value: string | null | undefined; className?: string }) {
+  if (!value) return null;
+  return <span className={['tfdRich', className ?? ''].filter(Boolean).join(' ')} dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(value) }} />;
 }
 
 /** Text aus der Datenbank (Client, Schritt, Frage, Option, Paket, Tool). */
@@ -106,32 +173,40 @@ export function Editable({
   title,
   multiline,
   nullable,
+  pencil,
+  rich,
 }: {
   target: EditTarget | null | undefined;
   value: string | null | undefined;
   title: string;
   multiline?: boolean;
   nullable?: boolean;
+  /** Wert ist formatierter Text (HTML) – Anzeige formatiert, Bearbeitung per WYSIWYG. */
+  rich?: boolean;
+  /** Text normal klickbar lassen und über einen Stift daneben bearbeiten (für Buttons/Navigation). */
+  pencil?: boolean;
 }) {
   const edit = useEdit();
-  if (!edit.enabled || !target) return <>{value ?? ''}</>;
+  if (!edit.enabled || !target) return rich ? <RichText value={value} /> : <>{value ?? ''}</>;
 
   const pending = edit.pending[targetId(target)];
   const shown = pending ? pending.value : value;
 
-  return (
-    <span
-      {...editableProps(() => edit.open({
-        target,
-        title,
-        current: shown ?? '',
-        multiline,
-        nullable,
-      }), Boolean(pending))}
-    >
-      {shown || <em className="tfdEdit__empty">(leer – klicken zum Ausfüllen)</em>}
-    </span>
-  );
+  const open = () => edit.open({
+    target,
+    title,
+    current: shown ?? '',
+    multiline,
+    nullable,
+    rich,
+  });
+  const content = shown
+    ? (rich ? <RichText value={shown} /> : shown)
+    : <em className="tfdEdit__empty">(leer – klicken zum Ausfüllen)</em>;
+
+  if (pencil) return <PencilText text={content} onOpen={open} isPending={Boolean(pending)} />;
+
+  return <span {...editableProps(open, Boolean(pending))}>{content}</span>;
 }
 
 export function EditorDialog({
@@ -146,13 +221,14 @@ export function EditorDialog({
   const [draft, setDraft] = useState(request.current);
   const inputRef = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
   const multiline = request.multiline || request.current.length > 80 || request.current.includes('\n');
-  const isEmpty = draft.trim() === '';
+  const isEmpty = request.rich ? richIsEmpty(draft) : draft.trim() === '';
   const canApply = request.nullable || !isEmpty;
 
   useEffect(() => {
+    if (request.rich) return;
     inputRef.current?.focus();
     inputRef.current?.select();
-  }, []);
+  }, [request.rich]);
 
   const apply = () => {
     if (!canApply) return;
@@ -173,7 +249,9 @@ export function EditorDialog({
     <div className="tfdEdit__backdrop" role="presentation" onClick={onClose}>
       <div className="tfdEdit__dialog" role="dialog" aria-modal="true" aria-label="Text bearbeiten" onClick={(event) => event.stopPropagation()}>
         <span className="tfdEdit__dialogTitle">{request.title}</span>
-        {multiline ? (
+        {request.rich ? (
+          <RichEditor initial={request.current} onChange={setDraft} onKeyDown={onKeyDown} />
+        ) : multiline ? (
           <textarea
             ref={(element) => { inputRef.current = element; }}
             value={draft}
@@ -206,6 +284,100 @@ export function EditorDialog({
           <button type="button" className="tfdEdit__primary" onClick={apply} disabled={!canApply}>Übernehmen</button>
         </div>
       </div>
+    </div>
+  );
+}
+
+const RICH_TOOLBAR: Array<{ command: string; label: string; title: string }> = [
+  { command: 'bold', label: 'B', title: 'Fett' },
+  { command: 'italic', label: 'I', title: 'Kursiv' },
+  { command: 'underline', label: 'U', title: 'Unterstrichen' },
+  { command: 'insertUnorderedList', label: '•', title: 'Aufzählung' },
+  { command: 'insertOrderedList', label: '1.', title: 'Nummerierte Liste' },
+  { command: 'removeFormat', label: '⌫', title: 'Formatierung entfernen' },
+];
+
+/** Kleiner WYSIWYG-Editor (contentEditable) für Beschreibungstexte. */
+function RichEditor({
+  initial,
+  onChange,
+  onKeyDown,
+}: {
+  initial: string;
+  onChange: (html: string) => void;
+  onKeyDown: (event: React.KeyboardEvent) => void;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [active, setActive] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    element.innerHTML = sanitizeRichHtml(initial);
+    element.focus();
+    // Cursor ans Ende setzen
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    range.collapse(false);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const sync = () => {
+    const element = ref.current;
+    if (!element) return;
+    onChange(sanitizeRichHtml(element.innerHTML));
+    const state: Record<string, boolean> = {};
+    for (const item of RICH_TOOLBAR) {
+      try { state[item.command] = document.queryCommandState(item.command); } catch { state[item.command] = false; }
+    }
+    setActive(state);
+  };
+
+  const run = (command: string) => {
+    ref.current?.focus();
+    document.execCommand(command, false);
+    sync();
+  };
+
+  return (
+    <div className="tfdEdit__rich">
+      <div className="tfdEdit__richToolbar" role="toolbar" aria-label="Formatierung">
+        {RICH_TOOLBAR.map((item) => (
+          <button
+            key={item.command}
+            type="button"
+            title={item.title}
+            aria-label={item.title}
+            className={active[item.command] ? 'active' : undefined}
+            // mousedown statt click, damit die Textauswahl im Editor erhalten bleibt
+            onMouseDown={(event) => { event.preventDefault(); run(item.command); }}
+          >
+            <span className={`tfdEdit__richIcon tfdEdit__richIcon--${item.command}`}>{item.label}</span>
+          </button>
+        ))}
+      </div>
+      <div
+        ref={ref}
+        className="tfdEdit__richArea tfdRich"
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        onInput={sync}
+        onKeyUp={sync}
+        onMouseUp={sync}
+        onBlur={sync}
+        onKeyDown={onKeyDown}
+        onPaste={(event) => {
+          // Nur Text einfügen – keine fremden Styles/Tags aus Word & Co.
+          event.preventDefault();
+          document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+          sync();
+        }}
+      />
     </div>
   );
 }

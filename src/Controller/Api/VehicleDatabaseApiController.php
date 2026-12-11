@@ -627,17 +627,26 @@ final class VehicleDatabaseApiController extends AbstractController
             ->setAcceleration0200($this->sanitizeNullableString($payload['acceleration0200'] ?? $engine->getAcceleration0200()))
             ->setAcceleration100200($this->sanitizeNullableString($payload['acceleration100200'] ?? $engine->getAcceleration100200()))
             ->setWeight($this->sanitizeNullableInt($payload['weight'] ?? $engine->getWeight()))
-            ->setDrivetrain(in_array($payload['drivetrain'] ?? null, ['Allrad', 'Front', 'Heck'], true) ? $payload['drivetrain'] : null)
+            ->setDrivetrain(array_key_exists('drivetrain', $payload) ? (in_array($payload['drivetrain'], ['Allrad', 'Front', 'Heck'], true) ? $payload['drivetrain'] : null) : $engine->getDrivetrain())
             ->setTurbocharger(\is_bool($payload['turbocharger'] ?? null) ? $payload['turbocharger'] : $engine->hasTurbocharger());
 
         if (array_key_exists('performanceBrandId', $payload)) {
             $engine->setPerformanceBrand($this->findPerformanceBrand($payload['performanceBrandId']));
         }
 
+        if (array_key_exists('images', $payload)) {
+            $images = $this->sanitizeImagePaths($payload['images']);
+            if (null === $images) {
+                return $this->errorResponse('Ungueltige Bildliste (maximal 30 Bilder, nur Pfade unter uploads/).', Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+            $engine->setImageList($images);
+        }
+
         $this->entityManager->flush();
 
         return new JsonResponse(['data' => [
             'id' => $engine->getId(),
+            'images' => $engine->getImageList(),
             'name' => $engine->getName(),
             'description' => $engine->getDescription(),
             'slug' => $engine->getSlug(),
@@ -900,12 +909,33 @@ final class VehicleDatabaseApiController extends AbstractController
             $entry->setPosition($this->sanitizeNullableInt($payload['position'] ?? $entry->getPosition()));
             $this->syncToolMethods($entry, $this->sanitizeIdList($payload['methodIds'] ?? null));
         } else {
-            $entry = $this->entityManager->getRepository(EcuToolEntry::class)->find($entryId);
-            if (!$entry instanceof EcuToolEntry || $entry->getEcu()?->getVehicleDataPool()?->getId() !== $pool->getId()) {
-                return $this->errorResponse('Werkzeug-Eintrag nicht gefunden.', Response::HTTP_NOT_FOUND);
+            if ($entryId <= 0) {
+                // Neuer Eintrag für eine ECU
+                $ecu = $this->findInPool(Ecu::class, (int) ($payload['ecuId'] ?? 0), $pool);
+                if (!$ecu instanceof Ecu) {
+                    return $this->errorResponse('ECU nicht gefunden.', Response::HTTP_NOT_FOUND);
+                }
+                $entry = (new EcuToolEntry())->setEcu($ecu);
+                $ecu->addToolEntry($entry);
+                $this->entityManager->persist($entry);
+            } else {
+                $entry = $this->entityManager->getRepository(EcuToolEntry::class)->find($entryId);
+                if (!$entry instanceof EcuToolEntry || $entry->getEcu()?->getVehicleDataPool()?->getId() !== $pool->getId()) {
+                    return $this->errorResponse('Werkzeug-Eintrag nicht gefunden.', Response::HTTP_NOT_FOUND);
+                }
             }
 
-            $entry->setToolManufacturer($this->resolveEntityReference(ToolManufacturer::class, $payload['toolManufacturerId'] ?? null));
+            $manufacturer = $this->resolveEntityReference(ToolManufacturer::class, $payload['toolManufacturerId'] ?? null);
+            $entry->setToolManufacturer($manufacturer);
+            // toolId nur ändern, wenn es mitgeschickt wird (der ältere Editor kennt kein Tool)
+            if (array_key_exists('toolId', $payload)) {
+                $tool = $this->resolveEntityReference(\App\Entity\Tool::class, $payload['toolId']);
+                $effectiveManufacturer = $manufacturer;
+                if ($tool instanceof \App\Entity\Tool && $effectiveManufacturer instanceof ToolManufacturer && $tool->getToolManufacturer()?->getId() !== $effectiveManufacturer->getId()) {
+                    return $this->errorResponse('Das Tool gehört nicht zum gewählten Hersteller.', Response::HTTP_UNPROCESSABLE_ENTITY);
+                }
+                $entry->setTool($tool instanceof \App\Entity\Tool ? $tool : null);
+            }
             $entry->setPosition($this->sanitizeNullableInt($payload['position'] ?? $entry->getPosition()));
             $this->syncToolMethods($entry, $this->sanitizeIdList($payload['methodIds'] ?? null));
         }
@@ -913,10 +943,61 @@ final class VehicleDatabaseApiController extends AbstractController
         $this->entityManager->flush();
 
         return new JsonResponse(['data' => [
-            'id' => $entryId,
-            'position' => $this->sanitizeNullableInt($payload['position'] ?? null),
+            'id' => $entry->getId() ?? $entryId,
+            'position' => $entry->getPosition(),
             'toolManufacturerId' => $entry->getToolManufacturer()?->getId(),
+            'toolId' => $entry instanceof EcuToolEntry ? $entry->getTool()?->getId() : null,
         ]]);
+    }
+
+    /** Werkzeug-Einträge (Hersteller → Tool → Methoden) einer ECU. */
+    #[Route('/admin/ecus/{id}/tool-entries', name: 'api_vehicle_database_admin_ecu_tool_entries', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function ecuToolEntries(int $id, Request $request): JsonResponse
+    {
+        [$dbToken, $pool] = $this->resolveEditableScope($request);
+        if ($dbToken instanceof JsonResponse) {
+            return $dbToken;
+        }
+
+        $ecu = $this->findInPool(Ecu::class, $id, $pool);
+        if (!$ecu instanceof Ecu) {
+            return $this->errorResponse('ECU nicht gefunden.', Response::HTTP_NOT_FOUND);
+        }
+
+        $entries = $ecu->getToolEntries()->toArray();
+        usort($entries, static fn (EcuToolEntry $a, EcuToolEntry $b): int => ($a->getPosition() ?? PHP_INT_MAX) <=> ($b->getPosition() ?? PHP_INT_MAX) ?: ($a->getId() ?? 0) <=> ($b->getId() ?? 0));
+
+        return new JsonResponse(['data' => array_map(static fn (EcuToolEntry $entry): array => [
+            'id' => $entry->getId(),
+            'position' => $entry->getPosition(),
+            'toolManufacturerId' => $entry->getToolManufacturer()?->getId(),
+            'toolId' => $entry->getTool()?->getId(),
+            'methodIds' => array_values(array_map(static fn (ToolMethode $m): int => (int) $m->getId(), $entry->getToolMethods()->toArray())),
+        ], $entries)]);
+    }
+
+    #[Route('/admin/ecu-tool-entries/{id}', name: 'api_vehicle_database_admin_ecu_tool_entry_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    public function deleteEcuToolEntry(int $id, Request $request): JsonResponse
+    {
+        [$dbToken, $pool, , $featureFlags] = $this->resolveEditableScope($request);
+        if ($dbToken instanceof JsonResponse) {
+            return $dbToken;
+        }
+
+        if (!$featureFlags['allowVehicleEditing']) {
+            return $this->errorResponse('Bearbeiten ist fuer diesen Datenkontext nicht freigegeben.', Response::HTTP_FORBIDDEN);
+        }
+
+        $entry = $this->entityManager->getRepository(EcuToolEntry::class)->find($id);
+        if (!$entry instanceof EcuToolEntry || $entry->getEcu()?->getVehicleDataPool()?->getId() !== $pool->getId()) {
+            return $this->errorResponse('Werkzeug-Eintrag nicht gefunden.', Response::HTTP_NOT_FOUND);
+        }
+
+        $entry->getEcu()?->removeToolEntry($entry);
+        $this->entityManager->remove($entry);
+        $this->entityManager->flush();
+
+        return new JsonResponse(['data' => ['id' => $id, 'deleted' => true]]);
     }
 
     #[Route('/admin/stages/{id}/inactive', name: 'api_vehicle_database_admin_stages_inactive', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -1265,6 +1346,7 @@ final class VehicleDatabaseApiController extends AbstractController
             $row['vehicleSeriesId'] = $item->getVehicleSeries()?->getId();
         } elseif ($item instanceof VehicleEngine) {
             $row['vehicleModelId'] = $item->getVehicleModel()?->getId();
+            $row['images'] = $item->getImageList();
             $row['horsepower'] = $item->getHorsepower();
             $row['torque'] = $item->getTorque();
             $row['ecus'] = $item->getEcus();
@@ -1419,7 +1501,7 @@ final class VehicleDatabaseApiController extends AbstractController
         return new JsonResponse(['data' => ['updated' => $updated]]);
     }
 
-    #[Route('/admin/master/{resource}', name: 'api_vehicle_database_admin_master_list', requirements: ['resource' => 'tool-manufacturers|tool-methodes|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['GET'])]
+    #[Route('/admin/master/{resource}', name: 'api_vehicle_database_admin_master_list', requirements: ['resource' => 'tool-manufacturers|tool-methodes|tools|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['GET'])]
     public function masterList(string $resource, Request $request): JsonResponse
     {
         [$dbToken] = $this->resolveEditableScope($request);
@@ -1430,7 +1512,7 @@ final class VehicleDatabaseApiController extends AbstractController
         return new JsonResponse(['data' => $this->vehicleMasterDataService->list($resource)]);
     }
 
-    #[Route('/admin/master/{resource}/save', name: 'api_vehicle_database_admin_master_save', requirements: ['resource' => 'tool-manufacturers|tool-methodes|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['POST'])]
+    #[Route('/admin/master/{resource}/save', name: 'api_vehicle_database_admin_master_save', requirements: ['resource' => 'tool-manufacturers|tool-methodes|tools|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['POST'])]
     public function masterSave(string $resource, Request $request): JsonResponse
     {
         [$dbToken, , , $featureFlags] = $this->resolveEditableScope($request);
@@ -1459,7 +1541,7 @@ final class VehicleDatabaseApiController extends AbstractController
         }
     }
 
-    #[Route('/admin/master/{resource}/{id}', name: 'api_vehicle_database_admin_master_delete', requirements: ['resource' => 'tool-manufacturers|tool-methodes|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options', 'id' => '\d+'], methods: ['DELETE'])]
+    #[Route('/admin/master/{resource}/{id}', name: 'api_vehicle_database_admin_master_delete', requirements: ['resource' => 'tool-manufacturers|tool-methodes|tools|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options', 'id' => '\d+'], methods: ['DELETE'])]
     public function masterDelete(string $resource, int $id, Request $request): JsonResponse
     {
         [$dbToken, , , $featureFlags] = $this->resolveEditableScope($request);
@@ -1542,6 +1624,9 @@ final class VehicleDatabaseApiController extends AbstractController
                 'showDyno' => false,
                 'showEcoStage' => false,
                 'showOptionCategories' => false,
+                'showFormulaCheck' => false,
+                'showEngineStoredData' => false,
+                'showStageHardware' => false,
                 'allowVehicleEditing' => false,
             ]];
         }
@@ -1559,6 +1644,9 @@ final class VehicleDatabaseApiController extends AbstractController
                 'showDyno' => false,
                 'showEcoStage' => false,
                 'showOptionCategories' => false,
+                'showFormulaCheck' => false,
+                'showEngineStoredData' => false,
+                'showStageHardware' => false,
                 'allowVehicleEditing' => false,
             ]];
         }
@@ -1641,6 +1729,45 @@ final class VehicleDatabaseApiController extends AbstractController
         }
 
         return $fallbackEmpty ? '' : '';
+    }
+
+    /**
+     * Prueft eine Bildliste (Array oder Zeilen-Text): nur Pfade unter uploads/, kein "..", max. 30 Eintraege.
+     * Liefert null bei ungueltiger Eingabe.
+     *
+     * @return list<string>|null
+     */
+    private function sanitizeImagePaths(mixed $value): ?array
+    {
+        if (null === $value || '' === $value) {
+            return [];
+        }
+        if (is_string($value)) {
+            $value = preg_split('/\R/u', $value) ?: [];
+        }
+        if (!is_array($value)) {
+            return null;
+        }
+
+        $paths = [];
+        foreach ($value as $entry) {
+            if (!is_string($entry)) {
+                return null;
+            }
+            $path = trim($entry);
+            if ('' === $path) {
+                continue;
+            }
+            if (mb_strlen($path) > 500 || str_contains($path, '..') || preg_match('/[\x00-\x1F]/', $path)) {
+                return null;
+            }
+            if (1 !== preg_match('#^/?uploads/#', $path)) {
+                return null;
+            }
+            $paths[$path] = $path;
+        }
+
+        return count($paths) > 30 ? null : array_values($paths);
     }
 
     private function sanitizeNullableString(mixed $value): ?string

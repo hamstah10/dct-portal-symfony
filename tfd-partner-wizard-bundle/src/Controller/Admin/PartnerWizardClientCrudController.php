@@ -4,6 +4,7 @@ namespace Tfd\PartnerWizardBundle\Controller\Admin;
 
 use App\Entity\SuperadminCalendarCategory;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\QueryBuilder;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Action;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
@@ -66,7 +67,13 @@ final class PartnerWizardClientCrudController extends AbstractCrudController
         yield AssociationField::new('enabledVehicleCategories', 'Aktive Fahrzeugarten')->autocomplete()->setFormTypeOption('by_reference', false)->hideOnIndex();
         yield AssociationField::new('enabledCurrentTools', 'Tools im Wizard')->autocomplete()->setFormTypeOption('by_reference', false)->hideOnIndex();
         yield AssociationField::new('recommendedProducts', 'Produktempfehlungen')->autocomplete()->setFormTypeOption('by_reference', false)->hideOnIndex();
-        yield ArrayField::new('enabledServices', 'Aktive Leistungen')->hideOnIndex();
+        yield AssociationField::new('enabledServices', 'Aktive Leistungen')
+            ->setFormTypeOption('by_reference', false)
+            ->setQueryBuilder(static fn (QueryBuilder $qb): QueryBuilder => $qb
+                ->orderBy(sprintf('%s.priority', $qb->getRootAliases()[0]), 'ASC')
+                ->addOrderBy(sprintf('%s.title', $qb->getRootAliases()[0]), 'ASC'))
+            ->setHelp('Leistungen, die dieser Client im Wizard anbietet (Frage-Typ „Leistungen“). Gepflegt unter Partner Wizard → Leistungen (Titel, Beschreibung, Icon).')
+            ->hideOnIndex();
         // Nicht als ArrayField im Formular: das würde die Text-Schlüssel beim Speichern zu 0,1,2… umnummerieren.
         yield TextField::new('customLabels', 'Eigene UI-Texte')
             ->onlyOnDetail()

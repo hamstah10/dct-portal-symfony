@@ -147,6 +147,14 @@ services:
         arguments:
             $apiBaseUrl: '%vehicle_api_base_url%'
 
+    # PSR-18-Client für Meilisearch mit Timeout (framework.http_client.scoped_clients.meilisearch.scoped_http_client).
+    app.meilisearch_psr18_client:
+        class: Symfony\Component\HttpClient\Psr18Client
+        arguments:
+            - '@meilisearch.scoped_http_client'
+            - '@?Psr\Http\Message\ResponseFactoryInterface'
+            - '@?Psr\Http\Message\StreamFactoryInterface'
+
     # Replace the Meilisearch Doctrine subscriber with a fault-tolerant version
     # that catches exceptions so a save does not fail when Meilisearch is unreachable.
     meilisearch.search_indexer_subscriber:
@@ -158,3 +166,6 @@ services:
             - { name: doctrine.event_listener, event: postPersist }
             - { name: doctrine.event_listener, event: postUpdate }
             - { name: doctrine.event_listener, event: preRemove }
+
+    # Gleiche Instanz für Autowiring (Importe setzen die Indizierung damit aus und holen sie gesammelt nach).
+    App\EventSubscriber\MeilisearchFaultTolerantSubscriber: '@meilisearch.search_indexer_subscriber'

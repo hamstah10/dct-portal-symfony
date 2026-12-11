@@ -137,7 +137,10 @@ class Kunde
     private ?\DateTimeImmutable $createdAt = null;
 
     #[ORM\Column(nullable: true)]
-    private ?\DateTimeImmutable $brevoSyncedAt = null;
+    private ?\DateTimeImmutable $listmonkSyncedAt = null;
+
+    #[ORM\Column(nullable: true)]
+    private ?int $listmonkSubscriberId = null;
 
     /**
      * @var Collection<int, Abo>
@@ -585,14 +588,26 @@ class Kunde
         return $this;
     }
 
-    public function getBrevoSyncedAt(): ?\DateTimeImmutable
+    public function getListmonkSyncedAt(): ?\DateTimeImmutable
     {
-        return $this->brevoSyncedAt;
+        return $this->listmonkSyncedAt;
     }
 
-    public function setBrevoSyncedAt(?\DateTimeImmutable $brevoSyncedAt): static
+    public function setListmonkSyncedAt(?\DateTimeImmutable $listmonkSyncedAt): static
     {
-        $this->brevoSyncedAt = $brevoSyncedAt;
+        $this->listmonkSyncedAt = $listmonkSyncedAt;
+
+        return $this;
+    }
+
+    public function getListmonkSubscriberId(): ?int
+    {
+        return $this->listmonkSubscriberId;
+    }
+
+    public function setListmonkSubscriberId(?int $listmonkSubscriberId): static
+    {
+        $this->listmonkSubscriberId = $listmonkSubscriberId;
 
         return $this;
     }

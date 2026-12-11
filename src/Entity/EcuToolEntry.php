@@ -24,6 +24,11 @@ class EcuToolEntry
     #[ORM\JoinColumn(name: 'tool_manufacturer_id', referencedColumnName: 'uid', nullable: true, onDelete: 'SET NULL')]
     private ?ToolManufacturer $toolManufacturer = null;
 
+    /** Konkretes Tool des Herstellers (Hersteller → Tool → Methode); optional. */
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(name: 'tool_id', referencedColumnName: 'id', nullable: true, onDelete: 'SET NULL')]
+    private ?Tool $tool = null;
+
     /**
      * @var Collection<int, ToolMethode>
      */
@@ -71,6 +76,18 @@ class EcuToolEntry
     public function setToolManufacturer(?ToolManufacturer $toolManufacturer): static
     {
         $this->toolManufacturer = $toolManufacturer;
+
+        return $this;
+    }
+
+    public function getTool(): ?Tool
+    {
+        return $this->tool;
+    }
+
+    public function setTool(?Tool $tool): static
+    {
+        $this->tool = $tool;
 
         return $this;
     }

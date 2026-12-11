@@ -1,3 +1,73 @@
 {# @var ea \EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext #}
 {% extends '@EasyAdmin/crud/edit.html.twig' %}
 
+{% block main %}
+    {{ parent() }}
+
+    {% if hardwareSuggestions is defined %}
+        {% set openSuggestions = hardwareSuggestions|filter(suggestion => not suggestion.alreadyAdded) %}
+        <section class="card border-0 shadow-sm mt-4" id="stage-hardware-suggestions">
+            <div class="card-header bg-white fw-semibold">
+                {{ ux_icon('mdi:car-wrench') }} Hardware aus Motor-Daten
+                {% if openSuggestions|length > 0 %}<span class="badge text-bg-secondary ms-2">{{ openSuggestions|length }}</span>{% endif %}
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    Vorschläge aus der gespeicherten Analyse „Hardware für Stage 2 und mehr“ und aus deiner Merkliste für den Motor dieser Stage.
+                    Übernommene Teile landen als freie Einträge in der Stage (Preise sind netto umgerechnet). Ungespeicherte Änderungen im Formular oben
+                    gehen beim Übernehmen verloren – bitte vorher speichern.
+                </p>
+
+                {% if hardwareSuggestions|length == 0 %}
+                    <p class="mb-0">Keine Vorschläge: Für diesen Motor gibt es keine Hardware-Analyse und keine Merklisten-Einträge der Kategorie Hardware.</p>
+                {% else %}
+                    <form method="post" action="{{ path('admin_vehiclestage_hardware_adopt', {stageId: entity.primaryKeyValue}) }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token('adopt_stage_hardware_' ~ entity.primaryKeyValue) }}">
+                        <div class="table-responsive">
+                            <table class="table table-sm align-middle mb-3">
+                                <thead>
+                                    <tr>
+                                        <th style="width:2rem;">
+                                            <input type="checkbox" class="form-check-input" aria-label="Alle auswählen"
+                                                   onclick="document.querySelectorAll('#stage-hardware-suggestions input[name=&quot;keys[]&quot;]:not(:disabled)').forEach(function (box) { box.checked = this.checked; }, this)">
+                                        </th>
+                                        <th>Teil</th>
+                                        <th>Kategorie</th>
+                                        <th>Hersteller</th>
+                                        <th class="text-end">Preis netto</th>
+                                        <th class="text-end">PS</th>
+                                        <th>Quelle</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for suggestion in hardwareSuggestions %}
+                                        <tr{% if suggestion.alreadyAdded %} class="text-muted"{% endif %}>
+                                            <td>
+                                                <input type="checkbox" class="form-check-input" name="keys[]" value="{{ suggestion.key }}"
+                                                       id="hw-{{ suggestion.key }}" {{ suggestion.alreadyAdded ? 'disabled' }}>
+                                            </td>
+                                            <td>
+                                                <label for="hw-{{ suggestion.key }}" class="fw-semibold mb-0">{{ suggestion.name }}</label>
+                                                {% if suggestion.alreadyAdded %}<span class="badge text-bg-light ms-1">bereits übernommen</span>{% endif %}
+                                                {% if suggestion.note %}<div class="small text-muted">{{ suggestion.note|replace({"\n": ' · '})|slice(0, 160) }}{{ suggestion.note|length > 160 ? '…' }}</div>{% endif %}
+                                            </td>
+                                            <td>{{ suggestion.categoryName }}</td>
+                                            <td>{{ suggestion.manufacturer ?? '–' }}</td>
+                                            <td class="text-end">{{ suggestion.priceNet is not null ? (suggestion.priceNet|number_format(2, ',', '.') ~ ' €') : '–' }}</td>
+                                            <td class="text-end">{{ suggestion.hpGain is not null ? ('+' ~ suggestion.hpGain) : '–' }}</td>
+                                            <td>{{ suggestion.sourceLabel }}</td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <button type="submit" class="btn btn-dark" {{ openSuggestions|length == 0 ? 'disabled' }}>
+                            {{ ux_icon('mdi:plus-circle-outline') }} Ausgewählte übernehmen
+                        </button>
+                    </form>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}
+

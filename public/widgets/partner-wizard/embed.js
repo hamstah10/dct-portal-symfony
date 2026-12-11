@@ -7,7 +7,7 @@
   if (!s) return;
   var base = new URL(s.src).origin;
   var dir = base + '/widgets/partner-wizard/';
-  var v = s.getAttribute('data-version') || '19';
+  var v = s.getAttribute('data-version') || '24';
 
   if (!document.querySelector('link[data-tfd-pw]')) {
     var l = document.createElement('link');

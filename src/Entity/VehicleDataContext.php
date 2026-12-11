@@ -54,8 +54,23 @@ class VehicleDataContext
     #[ORM\Column(options: ['default' => true])]
     private bool $showOptionCategories = true;
 
+    #[ORM\Column(options: ['default' => true])]
+    private bool $showFormulaCheck = true;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $showEngineStoredData = true;
+
+    #[ORM\Column(options: ['default' => true])]
+    private bool $showStageHardware = true;
+
     #[ORM\Column]
     private bool $allowVehicleEditing = false;
+
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastUsedAt = null;
+
+    #[ORM\Column(length: 45, nullable: true)]
+    private ?string $lastUsedIp = null;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(name: 'default_vehicle_data_pool', referencedColumnName: 'uid', nullable: true, onDelete: 'SET NULL')]
@@ -152,6 +167,30 @@ class VehicleDataContext
         return $this;
     }
 
+    public function getLastUsedAt(): ?\DateTimeImmutable
+    {
+        return $this->lastUsedAt;
+    }
+
+    public function setLastUsedAt(?\DateTimeImmutable $lastUsedAt): static
+    {
+        $this->lastUsedAt = $lastUsedAt;
+
+        return $this;
+    }
+
+    public function getLastUsedIp(): ?string
+    {
+        return $this->lastUsedIp;
+    }
+
+    public function setLastUsedIp(?string $lastUsedIp): static
+    {
+        $this->lastUsedIp = $lastUsedIp;
+
+        return $this;
+    }
+
     public function isActive(): bool
     {
         return $this->active;
@@ -232,6 +271,47 @@ class VehicleDataContext
     public function setShowOptionCategories(bool $showOptionCategories): static
     {
         $this->showOptionCategories = $showOptionCategories;
+
+        return $this;
+    }
+
+    public function isInternal(): bool
+    {
+        return self::USAGE_INTERNAL === $this->usageType;
+    }
+
+    public function isShowFormulaCheck(): bool
+    {
+        return $this->showFormulaCheck;
+    }
+
+    public function setShowFormulaCheck(bool $showFormulaCheck): static
+    {
+        $this->showFormulaCheck = $showFormulaCheck;
+
+        return $this;
+    }
+
+    public function isShowEngineStoredData(): bool
+    {
+        return $this->showEngineStoredData;
+    }
+
+    public function setShowEngineStoredData(bool $showEngineStoredData): static
+    {
+        $this->showEngineStoredData = $showEngineStoredData;
+
+        return $this;
+    }
+
+    public function isShowStageHardware(): bool
+    {
+        return $this->showStageHardware;
+    }
+
+    public function setShowStageHardware(bool $showStageHardware): static
+    {
+        $this->showStageHardware = $showStageHardware;
 
         return $this;
     }

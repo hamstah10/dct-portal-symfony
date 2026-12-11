@@ -60,6 +60,16 @@ portal_superadmin_dyno_missing_api:
     type: attribute
     condition: "request.attributes.get('_brand_system_type') == 'superadmin' or (request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'superadmin_portal')"
 
+portal_superadmin_db_inventory_api:
+    resource: ../../src/Portals/SuperadminPortal/Controller/DatabaseInventoryController.php
+    type: attribute
+    condition: "request.attributes.get('_brand_system_type') == 'superadmin' or (request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'superadmin_portal')"
+
+portal_superadmin_data_quality_api:
+    resource: ../../src/Portals/SuperadminPortal/Controller/DataQualityController.php
+    type: attribute
+    condition: "request.attributes.get('_brand_system_type') == 'superadmin' or (request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'superadmin_portal')"
+
 portal_superadmin_dyno_type_map_api:
     resource: ../../src/Portals/SuperadminPortal/Controller/ScraperDynoTypeMapController.php
     type: attribute
@@ -92,5 +102,20 @@ portal_superadmin_performance_formulas_api:
 
 portal_superadmin_batch_job_results_api:
     resource: ../../src/Portals/SuperadminPortal/Controller/BatchJobResultApiController.php
+    type: attribute
+    condition: "request.attributes.get('_brand_system_type') == 'superadmin' or (request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'superadmin_portal')"
+
+portal_superadmin_engine_bookmarks_api:
+    resource: ../../src/Portals/SuperadminPortal/Controller/EngineBookmarkApiController.php
+    type: attribute
+    condition: "request.attributes.get('_brand_system_type') == 'superadmin' or (request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'superadmin_portal')"
+
+portal_superadmin_stage_hardware_api:
+    resource: ../../src/Portals/SuperadminPortal/Controller/StageHardwareApiController.php
+    type: attribute
+    condition: "request.attributes.get('_brand_system_type') == 'superadmin' or (request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'superadmin_portal')"
+
+portal_superadmin_newsletter_api:
+    resource: ../../src/Portals/SuperadminPortal/Controller/NewsletterApiController.php
     type: attribute
     condition: "request.attributes.get('_brand_system_type') == 'superadmin' or (request.attributes.get('_brand_system_type') == 'portal' and request.attributes.get('_brand_portal_key') == 'superadmin_portal')"

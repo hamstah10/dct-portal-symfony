@@ -2,3 +2,4 @@ ai:
     platform:
         anthropic:
             api_key: '%env(ANTHROPIC_API_KEY)%'
+            http_client: 'ai.anthropic_http_client'

@@ -15,10 +15,10 @@ use Tfd\PartnerWizardBundle\Entity\PartnerWizardStep;
  */
 final class PartnerWizardStructureService
 {
-    public const QUESTION_TYPES = ['generic', 'vehicleType', 'toolManufacturer', 'volume'];
+    public const QUESTION_TYPES = ['generic', 'vehicleType', 'toolManufacturer', 'service', 'volume'];
     public const FIELD_TYPES = ['text', 'textarea', 'email', 'select', 'checkbox', 'radio'];
     /** Fragetypen, deren Optionen aus der Client-Konfiguration kommen (nicht aus eigenen Optionen). */
-    private const EXTERNAL_OPTION_TYPES = ['vehicleType', 'toolManufacturer'];
+    private const EXTERNAL_OPTION_TYPES = ['vehicleType', 'toolManufacturer', 'service'];
     private const KEY_PATTERN = '/^[A-Za-z][A-Za-z0-9_]*$/';
     private const MAX_TEXT_LENGTH = 5000;
     private const MAX_OPTIONS = 100;

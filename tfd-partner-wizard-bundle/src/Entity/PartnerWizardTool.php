@@ -43,8 +43,15 @@ class PartnerWizardTool
     #[ORM\InverseJoinColumn(name: 'vehicle_type_id', referencedColumnName: 'uid', onDelete: 'CASCADE')]
     private Collection $recommendedForVehicleCategories;
 
-    #[ORM\Column(type: 'json')]
-    private array $recommendedForServices = [];
+    /**
+     * @var Collection<int, PartnerWizardService>
+     */
+    #[ORM\ManyToMany(targetEntity: PartnerWizardService::class)]
+    #[ORM\JoinTable(name: 'tfd_partner_wizard_tool_service')]
+    #[ORM\JoinColumn(name: 'tool_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'service_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\OrderBy(['priority' => 'ASC', 'id' => 'ASC'])]
+    private Collection $recommendedForServices;
 
     #[ORM\Column(length: 30)]
     private string $level = 'universal'; // slave, master, universal, special
@@ -58,6 +65,7 @@ class PartnerWizardTool
     public function __construct()
     {
         $this->recommendedForVehicleCategories = new ArrayCollection();
+        $this->recommendedForServices = new ArrayCollection();
     }
 
     public function __toString(): string
@@ -98,8 +106,61 @@ class PartnerWizardTool
 
         return $this;
     }
-    public function getRecommendedForServices(): array { return $this->recommendedForServices; }
-    public function setRecommendedForServices(array $recommendedForServices): self { $this->recommendedForServices = $recommendedForServices; return $this; }
+    /**
+     * @return Collection<int, PartnerWizardService>
+     */
+    public function getRecommendedForServices(): Collection { return $this->recommendedForServices; }
+
+    public function addRecommendedForService(PartnerWizardService $service): self
+    {
+        if (!$this->recommendedForServices->contains($service)) {
+            $this->recommendedForServices->add($service);
+        }
+
+        return $this;
+    }
+
+    public function removeRecommendedForService(PartnerWizardService $service): self
+    {
+        $this->recommendedForServices->removeElement($service);
+
+        return $this;
+    }
+
+    /**
+     * Ersetzt alle Leistungen (z. B. Seed-Commands).
+     *
+     * @param iterable<PartnerWizardService> $services
+     */
+    public function setRecommendedForServices(iterable $services): self
+    {
+        foreach ($this->recommendedForServices->toArray() as $service) {
+            $this->removeRecommendedForService($service);
+        }
+        foreach ($services as $service) {
+            $this->addRecommendedForService($service);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Schlüssel der aktiven Leistungen (API, Empfehlung).
+     *
+     * @return string[]
+     */
+    public function getRecommendedForServiceKeys(): array
+    {
+        $keys = [];
+        foreach ($this->recommendedForServices as $service) {
+            if ($service->isActive()) {
+                $keys[] = $service->getServiceKey();
+            }
+        }
+
+        return $keys;
+    }
+
     public function getLevel(): string { return $this->level; }
     public function setLevel(string $level): self { $this->level = $level; return $this; }
     public function getPriority(): int { return $this->priority; }

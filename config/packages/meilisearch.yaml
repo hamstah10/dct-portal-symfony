@@ -1,6 +1,8 @@
 meilisearch:
   url: '%env(MEILISEARCH_URL)%'
   api_key: '%env(MEILISEARCH_KEY)%'
+  # PSR-18-Client mit Timeout (services.yaml: app.meilisearch_psr18_client)
+  http_client: 'app.meilisearch_psr18_client'
   prefix: 'prod_'
   doctrineSubscribedEvents: []
   indices:
@@ -69,6 +71,8 @@ meilisearch:
           - modelName
           - seriesName
           - brandName
+          - engineCode
+          - ecuNames
         filterableAttributes:
           - active
           - fuel
@@ -76,6 +80,9 @@ meilisearch:
           - brandName
           - vehicleTypeName
           - dataPoolKey
+          - yearFrom
+          - engineCodeLower
+          - ecuNamesLower
         sortableAttributes:
           - name
           - horsepower

@@ -1,4 +1,141 @@
 entries:
+  - date: "2026-11-10"
+    version: "v2026.11.10.0"
+    type: "feature"
+    portals: ["easyadmin"]
+    title: "Partner Wizard: Headless-API mit API-Token"
+    description: "Partner können den Partner Wizard jetzt komplett im eigenen Design über die REST-API einbauen. Für Zugriffe vom Partner-Server gibt es einen API-Token pro Client."
+    items:
+      - "Aktionen „API-Token erzeugen“ und „API-Token löschen“ in der Partner-Wizard-Client-Liste; der Token wird nur einmal angezeigt, gespeichert wird ein Hash"
+      - "Neuer Schalter „Nur mit API-Token“: dann braucht jede Anfrage den Token, auch aus dem Browser"
+      - "Server-Aufrufe ohne Origin brauchen den Token, sobald einer erzeugt wurde; Browser-Aufrufe laufen weiter über „Erlaubte Domains“"
+      - "Token per Header Authorization: Bearer … oder X-TFD-Api-Key"
+      - "API-Doku docs/partner-wizard-api.md und Live-Demo /widgets/partner-wizard/headless-demo.html mit eigenem Design"
+  - date: "2026-11-05"
+    version: "v2026.11.05.5"
+    type: "feature"
+    portals: ["superadmin"]
+    title: "Superadmin: einheitliche Leistenhöhe, schwebendes Bearbeiten-Panel, Sportlogo in Originalfarben"
+    description: "Hauptnavigation, Submenü-Leisten und Chiptuning-Leisten sind gleich hoch; das Bearbeiten-Menü im Stage-Detail schwebt am linken Rand und lässt sich einklappen."
+    items:
+      - "Leistenhöhe 57 px: OperationsLayout.tsx (Kopf h-12 → h-14), die fünf Submenü-Leisten (SettingsLayout, OperationsCommunicationPage, OperationsSearchPage, OperationsScraperDataPage, OperationsDsgPage) auf h-[57px], Chiptuning-Leisten in OperationsVehiclesPage.tsx (min-h-[56px], sticky top-[57px]) – vorher saßen sie 7 px zu tief und ließen Inhalt durchscheinen"
+      - "Bearbeiten-Panel (components/vehicle-admin/EditSidePanel.tsx): fix am linken Bildschirmrand unterhalb der Navigation, erscheint erst nach Klick auf den Stift neben „Motor“, nach links auf eine 32 px schmale Leiste einklappbar (Hover öffnet vorübergehend, Klick hält fest), X beendet den Bearbeitungsmodus; Seitenspalte in OperationsVehiclesPage entfällt"
+      - "Sportmarken-Logo im Fahrzeugkopf in Originalfarben: components/vehicle-header-templates.ts (22 Stellen, Maske mit roter Fläche → img mit Platzhalter {{sportLogoSrc}}), VehicleHeaderLayouts.tsx ersetzt den Platzhalter; das weiße Logo im dunklen Layout bleibt"
+      - "Typen & Marken (Stammdaten): Anzahl der Marken je Fahrzeugtyp als Badge und in der Überschrift „Marken (n)“, Marken je Typ werden parallel geladen"
+      - "Neue Komponente components/ui/bg-pattern.tsx (BGPattern: Muster dots, grid, diagonal-stripes, horizontal-lines, vertical-lines, checkerboard; Masken fade-*), noch nirgends eingebaut; Masken nutzen black statt var(--background), Standardfarbe hsl(var(--border))"
+
+  - date: "2026-11-05"
+    version: "v2026.11.05.4"
+    type: "feature"
+    portals: ["superadmin"]
+    title: "Fahrzeugdatenbank: Markenansicht überarbeitet, Top-Marken unter Layout sortieren"
+    description: "Markenkarten, Buchstabenleiste und Top-Marken-Sortierung der Chiptuning-Ansicht sind neu gestaltet."
+    items:
+      - "Top-Marken sortieren jetzt unter Einstellungen → Layout → Markenauswahl (Liste per Ziehen oder Pfeilen, sofortiges Speichern über POST /admin/brands/reorder); Stift und Sortiermodus in der Markenansicht entfallen; GET /operations-api/vehicle-brands liefert zusätzlich sorting"
+      - "Buchstabenleiste: senkrecht am linken Rand ab 1400 px Breite (nur Buchstaben mit Marken, aktiver Buchstabe rot mit Strich), darunter bleibt die waagerechte Leiste; Schrift Saira Condensed kursiv"
+      - "Markenkarten: Seitenverhältnis 5:4 mit Namensleiste (ohne Namen 1:1), kein linker Innenabstand (Name mittig zum Trennstrich), Name in Saira Condensed kursiv mit 72 % Textfarbe, Hover mit rotem Rahmen (#bd1e23) statt Zoom und rotem Namen; Überschrift „Top Marken“ größer in Rot"
+      - "Ladegrafik: animierter V-Motor (assets/ladegrafik-v-motor.svg, components/LoadingGraphic.tsx mit Ausblenden beim Ende, neu LoadingBlock) ersetzt Spinner und Ladetexte in Kunden, Aufträgen, Tickets, Dashboard, Scraper-Daten, Stage-Prüfung, DSG, Projekten u. a.; Spinner in Buttons bleiben"
+
+  - date: "2026-11-05"
+    version: "v2026.11.05.3"
+    type: "feature"
+    portals: ["easyadmin", "superadmin"]
+    title: "ECU: mehrere Tools mit Hersteller, Tool und Methoden zuordnen"
+    description: "Im ECU-Dialog (Motor bearbeiten) lassen sich pro ECU mehrere Einträge Tool-Hersteller → Tool → Methoden anlegen, ändern und löschen."
+    items:
+      - "Migration Version20261105020000: tfd_ecu_tool_entry.tool_id (nullable, FK auf tfd_tool, ON DELETE SET NULL); vorher Vollsicherung var/db_backups/portal_full_20261105_051241_vor_tool_id_migration.sql.gz"
+      - "Entity EcuToolEntry: Feld tool; POST /admin/tool-entries/save legt neue ECU-Einträge an (id 0 + ecuId), nimmt toolId nur an, wenn mitgeschickt, und lehnt ein Tool eines anderen Herstellers mit 422 ab; neu GET /admin/ecus/{id}/tool-entries und DELETE /admin/ecu-tool-entries/{id} (Superadmin-Proxy: /vehicle-api/admin/ecus/{id}/tool-entries und /vehicle-api/admin/ecu-tool-entries/{id})"
+      - "ECU-Dialog (EngineEcuManager.tsx): Bereich „Tools & Methoden“ mit Hersteller, Tool (nach Hersteller gefiltert) und Methoden zum Ankreuzen (Methoden des Tools, sonst des Herstellers, sonst alle); gespeichert wird mit „Speichern“, neue ECU erst nach dem Speichern; die Motor-Ansicht lädt danach selbst neu"
+      - "Fahrzeug-Payload (VehiclePayloadMapper): ECU-Einträge enthalten toolId und tool; der Tools-Tab zeigt den Tool-Namen"
+
+  - date: "2026-11-05"
+    version: "v2026.11.05.2"
+    type: "fix"
+    portals: ["superadmin"]
+    title: "Batch-Jobs: Fahrzeug im Auftrag, Bohrung x Hub erkennen, gespeicherte Daten löschen"
+    description: "Die KI bekam nur den Motornamen und beschrieb dadurch falsche Fahrzeuge (z. B. Audi statt BMW M2). Bohrung/Hub mit Einheit wird erkannt, gespeicherte Analysen lassen sich löschen."
+    items:
+      - "ProcessBrandAssistantBatchJobHandler: Kontext enthält Hersteller, Baureihe, Modell/Generation, Motor, Motorcode, Kraftstoff, Hubraum, PS, Nm, Antrieb, HSN und Gewicht; Systemprompt verlangt Bezug nur auf dieses Fahrzeug; der Messenger-Worker muss nach der Änderung neu gestartet werden, bereits gespeicherte Ergebnisse bleiben unverändert"
+      - "lib/engine-data-extract.ts: Bohrung/Hub erkennt auch „84,0 mm x 90,0 mm“ (Einheit hinter der ersten Zahl), Ausgabe „84.0 x 90.0 mm“"
+      - "Gespeicherte Daten zum Motor (EngineStoredData.tsx): Löschen je Eintrag mit Rückfrage über DELETE /operations-api/vehicle-engines/{id}/analysis/{index} (Backend bestand, Oberfläche fehlte)"
+
+  - date: "2026-11-04"
+    version: "v2026.11.04.4"
+    type: "feature"
+    portals: ["superadmin"]
+    title: "Superadmin: Tour „Was ist neu?“ selbst pflegen, mit Seitenwechsel"
+    description: "Die Tour „Was ist neu?“ im Hilfe-Menü wird jetzt unter Einstellungen → Layout → Was ist neu? gepflegt und kann beim Weiterklicken auf andere Seiten wechseln."
+    items:
+      - "Neue Seite Einstellungen → Layout → Was ist neu?: Schritte anlegen, ändern, verschieben und löschen (Symbol, Titel, Text, Ziel), Vorschau, Standard wiederherstellen; der Schalter „Allen Nutzern erneut anzeigen“ startet die Tour nach dem Speichern einmal automatisch bei allen"
+      - "Ziel eines Schritts: Elemente im Portal-Kopf (Navigation, Fehler melden, Zahnrad u. a.), Ziele auf Seiten (Stage-Prüfung: Filter, Konfigurationen, Markenliste; Stammdaten → Tools; Getriebe → Mercedes: CPC-Wissen; die Pflege-Seite selbst) oder ein eigener CSS-Selektor mit optionaler Seite"
+      - "Seitenwechsel in der Tour: liegt das Ziel auf einer anderen Seite als beim Nachbarschritt, wechselt die Tour beim Weiter und Zurück dorthin und wartet auf das Element; die Adressen /operations/settings/stammdaten?tab=tools und /operations/dsg?make=mercedes öffnen direkt den passenden Reiter"
+      - "Ablage in der Superadmin-Einstellung whats_new_tour, ohne gespeicherten Stand gelten die mitgelieferten Standard-Schritte; Layout hat die Unterpunkte Darstellung und Was ist neu?"
+
+  - date: "2026-11-04"
+    version: "v2026.11.04.3"
+    type: "feature"
+    portals: ["superadmin"]
+    title: "Superadmin: Filter der Stage-Prüfung als Konfigurationen speichern und wieder laden"
+    description: "Auf der Stage-Prüfung lassen sich die aktuellen Filter unter einem Namen speichern und später mit einem Klick wieder laden. Die Konfigurationen gelten für alle Superadmin-Nutzer."
+    items:
+      - "Stage-Prüfung: neue Zeile „Konfigurationen“ in der Filter-Karte mit Auswahl zum Laden, „Aktuelle Filter speichern“ (vorhandener Name wird überschrieben) und Löschen mit Rückfrage"
+      - "Gespeichert werden die vier Schwellwerte (PS %, Nm %, PS absolut, Nm absolut), „Prüfen für“, Marke, Datenpool und „Nur auffällige Stages“"
+      - "Ablage in der Superadmin-Einstellung stage_check_filter_presets (bestehender Endpunkt /operations-api/settings), keine neue Tabelle; die Liste wird vor jedem Schreiben neu gelesen, damit Konfigurationen anderer Nutzer erhalten bleiben"
+
+  - date: "2026-11-04"
+    version: "v2026.11.04.2"
+    type: "fix"
+    portals: ["easyadmin", "superadmin"]
+    title: "Fahrzeugdatenbank: doppelte Tool-Methoden OBD und Bench zusammengeführt"
+    description: "Die Methodenliste enthielt OBD und Bench je zweimal. Die Datensätze sind zu je einem zusammengeführt, alle Zuordnungen bleiben erhalten, und neue Dubletten werden verhindert."
+    items:
+      - "Migration Version20261104150000: Methoden mit gleichem Namen werden zu dem Datensatz mit den meisten Zuordnungen zusammengeführt (OBD: 100007, Bench: 2); umgehängt werden ECU-Einträge, Getriebe-Einträge, Legacy-ECU-Zuordnungen, Hersteller-Zuordnungen und Tool-Zuordnungen; nicht umkehrbar, Sicherung unter var/backup/toolmethode-before-merge-20261104.sql"
+      - "OLSX-Import: Methoden werden ohne Beachtung von Groß-/Kleinschreibung und Leerzeichen gesucht, damit kein Duplikat wie „obd“ neben „OBD“ mehr entsteht"
+      - "Stammdaten-API (tool-methodes): Anlegen oder Umbenennen auf einen vorhandenen Methoden-Namen wird mit 409 abgelehnt"
+
+  - date: "2026-11-04"
+    version: "v2026.11.04.1"
+    type: "feature"
+    portals: ["easyadmin", "superadmin"]
+    title: "Fahrzeugdatenbank: neue Ebene Tool zwischen Tool-Hersteller und Methode"
+    description: "Tool-Hersteller können jetzt mehrere Tools haben (z. B. Alientech: KTag, Kess2, Kess3), jedes mit eigenen Methoden. Die bisherige Ausgabe und das Frontend bleiben unverändert, die Umstellung folgt später."
+    items:
+      - "Neue Entität Tool (Tabelle tfd_tool): Name, Slug, Beschreibung, Bild, Aktiv, Sortierung, gehört zu einem Tool-Hersteller und hat mehrere der vorhandenen Methoden (Tabelle tfd_tool_methode_mm); Migration Version20261104140000"
+      - "EasyAdmin: neuer Menüpunkt Fahrzeugdatenbank → Fahrzeuge → Tools (Geräte) mit Hersteller, Methoden-Mehrfachauswahl und Bild-Upload (ToolCrudController)"
+      - "Superadmin: Einstellungen → Stammdaten → Tools → Tools: Liste mit Hersteller, Name, Methoden, Sortierung und Aktiv; Anlegen, Bearbeiten und Löschen mit Auswahl des Tool-Herstellers (Pflicht) und Mehrfachauswahl der Methoden (OperationsMasterDataPage)"
+      - "Stammdaten-API: neue Ressource tools (Liste, Speichern, Löschen über /admin/master/tools beziehungsweise den Superadmin-Proxy /vehicle-api/admin/master/tools), Felder name, slug, beschreibung, sorting, active, toolManufacturerId (Pflicht beim Anlegen) und methodIds"
+      - "Unverändert bleiben die Fahrzeug-API-Ausgabe (toolEntries, toolManufacturer, toolMethods), die ECU- und Getriebe-Einträge, die Ressourcen tool-manufacturers und tool-methodes sowie das Frontend; die Verknüpfung von ECU-Einträgen mit einem Tool folgt mit der Frontend-Umstellung"
+
+  - date: "2026-11-04"
+    version: "v2026.11.04.0"
+    type: "feature"
+    portals: ["superadmin"]
+    title: "Superadmin: fehlende Motordaten aus gespeicherten Analysen einfügen, CPC-Wissen bei den Mercedes-Getrieben"
+    description: "In der Chiptuning-Detailansicht erscheint ein Hinweis, wenn am Motor Werte fehlen, die in den gespeicherten Technischen Daten stehen, mit Einfügen-Buttons. Unter Getriebe → Mercedes gibt es neu die CPC-Wissensbasis für Mercedes-AMG und Brabus mit Angaben von zwei Anbietern."
+    items:
+      - "Chiptuning → Detailansicht: Hinweis in der Karte „Gespeicherte Daten zum Motor“, wenn Felder am Motor leer sind, die in den gespeicherten „Technische Daten“-Analysen vorkommen (Hubraum, Verdichtung, Bohrung/Hub, Motorkennbuchstabe, Antrieb, Turbolader, Fahrzeuggewicht, Vmax, 0–100/0–200/100–200 km/h, Kraftstoff, Leistung, Drehmoment); Buttons „Einfügen“ je Feld und „Alle einfügen“, vorhandene Werte werden nie überschrieben, Zeilen wie „nicht angegeben“ zählen nicht (lib/engine-data-extract.ts)"
+      - "Gewicht bedeutet das Gesamtgewicht des Fahrzeugs; Motorgewicht, Zuladung und Anhängelast werden ignoriert"
+      - "Motor-Daten der Fahrzeug-API enthalten jetzt Vmax und die drei Beschleunigungswerte (VehiclePayloadMapper); die Motor-Kacheln zeigen sie an, und der Motor-Editor ist damit wieder vorbefüllt statt diese Felder beim Speichern zu leeren"
+      - "Motor speichern (POST /admin/engines/save): fehlt der Antrieb im Request, bleibt der vorhandene Wert erhalten statt auf leer zurückgesetzt zu werden"
+      - "Getriebe → Mercedes: neuer Abschnitt „CPC-Optimierung Mercedes-AMG & Brabus“ unter den Getrieben (Endpunkt GET /operations-api/mercedes-cpc, Daten aus var/import/stefanel-cpc-mercedes-brabus-wissensbasis.json): Kernaussagen (bis 1.500 Nm, VMAX bis 370 km/h), Rolle der CPC, technische Aussagen, CPC-Generationen, Verbreitung nach Baujahr, Servicepakete mit Preisen, Fahrzeugtabelle, häufige Fragen, Rechtliches und Datenqualität"
+      - "Die CPC-Daten stammen von zwei Anbietern (Stefanel Performance, Stage X Tuning) und sind durchgehend als Anbieterangabe gekennzeichnet, nicht unabhängig geprüft; Preise sind zeitabhängig, ein Quellenabgleich weist auf unterschiedliche Generationsgrenzen und unbelegte Behauptungen hin"
+
+  - date: "2026-11-02"
+    version: "v2026.11.02.0"
+    type: "feature"
+    portals: ["superadmin"]
+    title: "Superadmin: Stage-Prüfung mit Marken-Detailseiten und Dyno-Reitern, Fehler-melden im Kopf, Batch-Jobs neu startbar"
+    description: "Die Stage-Prüfung öffnet Marken, Baureihen und Modelle als eigene Seiten statt aufzuklappen, der Stage-Filter sitzt in der Kopfzeile, die Motor-Detailseite zeigt Dyno-Charts je Stage, und Batch-Jobs lassen sich nach einem Fehler neu starten. Die Chat-Bubble ist entfernt, Fehler melden liegt als Symbol im Portal-Kopf."
+    items:
+      - "Stage-Prüfung: Klick auf eine Marke öffnet eine Detailseite mit den Baureihen, danach Modelle und Motoren (/operations/settings/stage-pruefung/marke/{Marke}/{Baureihe}/{Modell}) mit Brotkrumen-Pfad und Zurück-Link; Schwellen, Datenpool und „Nur auffällige“ bleiben über die URL erhalten, das Aufklappen der Zeilen entfällt"
+      - "Stage-Prüfung: Filter „Prüfen für“ (Alle Stages / Stage 1 / Stage 2) im Design der übrigen Felder und in der Kopfzeile bei „Schwellwerte“; die Auswahl ist jetzt inklusiv (Klick wählt eine Stage, alle gewählt = Alle Stages)"
+      - "Motor-Detailseite: „Zurück“ führt zur Modell-Ebene, wenn man von der Marken-Detailseite kam"
+      - "Dyno-Charts mit Stage-Reitern (Stage-Symbol, Stage 1 und Stage 2) in der Stage-Prüfung-Detailseite (Endpunkt GET /operations-api/stage-chart/{engineUid}) und im Dyno-Reiter unter Chiptuning: Stage-2-Charts in der Datenbank sind fast immer Kopien der Stage-1-Kurve, deshalb wird die Stage-2-Kurve aus Stage 1 abgeleitet (auf die Spitzenwerte PS und Nm der Stage verschoben) und mit „abgeleitet“ gekennzeichnet; echte, eigene Kurven bleiben unverändert (lib/dyno-derive.ts, StageIcon als gemeinsame Komponente)"
+      - "Batch-Jobs: Button „Fehlgeschlagene neu starten“ in der Job-Detailansicht (POST /operations-api/batch-jobs/{id}/restart); fertige Ergebnisse bleiben, ein hängender Job (processing) ist nach 10 Minuten neu startbar"
+      - "Batch-Jobs: Anthropic-Abfragen (z. B. Hardware für Stage 2 und mehr) liefen in den Idle-Timeout; eigener HTTP-Client ai.anthropic_http_client mit 300 s Timeout und 1200 s Maximaldauer (config/packages/http_client.yaml, ai_anthropic_platform.yaml); der Messenger-Worker muss nach einer Konfigurationsänderung neu gestartet werden"
+      - "Portal-Kopf: Symbol „Fehler melden“ (Shift+F) und Fehlerübersicht mit Zähler vor dem Merken-Symbol; der schwebende Button unten links entfällt, weil er Inhalte verdeckte"
+      - "Typebot-Händler-Assistent (Chat-Bubble unten rechts) aus dem Portal entfernt"
+
   - date: "2026-10-30"
     version: "v2026.10.30.0"
     type: "feature"

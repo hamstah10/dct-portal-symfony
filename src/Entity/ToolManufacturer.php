@@ -59,6 +59,13 @@ class ToolManufacturer
     #[ORM\ManyToMany(targetEntity: ToolMethode::class, mappedBy: 'toolManufacturers')]
     private Collection $toolMethodes;
 
+    /**
+     * @var Collection<int, Tool>
+     */
+    #[ORM\OneToMany(mappedBy: 'toolManufacturer', targetEntity: Tool::class)]
+    #[ORM\OrderBy(['sorting' => 'ASC', 'name' => 'ASC'])]
+    private Collection $tools;
+
     private mixed $uploadedLogo = null;
 
     /**
@@ -70,6 +77,7 @@ class ToolManufacturer
     {
         $this->ecus = new ArrayCollection();
         $this->toolMethodes = new ArrayCollection();
+        $this->tools = new ArrayCollection();
     }
 
     public function __toString(): string
@@ -278,5 +286,13 @@ class ToolManufacturer
         $this->toolMethodes->removeElement($toolMethode);
 
         return $this;
+    }
+
+    /**
+     * @return Collection<int, Tool>
+     */
+    public function getTools(): Collection
+    {
+        return $this->tools;
     }
 }

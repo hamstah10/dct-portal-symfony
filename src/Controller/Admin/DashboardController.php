@@ -38,6 +38,8 @@ use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardClientCrudController;
 use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardToolCrudController;
 use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardCombinationCrudController;
 use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardPackageCrudController;
+use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardFeatureCrudController;
+use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardServiceCrudController;
 use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardLeadCrudController;
 use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardQuestionCrudController;
 use Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardQuestionOptionCrudController;
@@ -4557,6 +4559,8 @@ final class DashboardController extends AbstractDashboardController
             ->addJsFile('https://cdn.ckeditor.com/ckeditor5/41.4.2/classic/ckeditor.js')
             ->addJsFile('https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js')
             ->addCssFile('css/admin-toolbar.css')
+            ->addCssFile('css/admin-media-icons.css?v=1')
+            ->addCssFile('css/admin-ckeditor.css?v=1')
             ->useCustomIconSet()
             ->addAssetMapperEntry('admin');
     }
@@ -4644,6 +4648,7 @@ final class DashboardController extends AbstractDashboardController
             AdminPageRegistry::crudKey(\App\Controller\Admin\GearboxDtcCodeCrudController::class) => MenuItem::linkTo(\App\Controller\Admin\GearboxDtcCodeCrudController::class, 'Getriebe-Fehlercodes', 'mdi:alert-circle-outline')->setAction('index'),
             AdminPageRegistry::routeKey('admin_vehicle_ecu') => MenuItem::linkToRoute('ECU', 'streamline:computer-chip-1', 'admin_vehicle_ecu'),
             AdminPageRegistry::routeKey('admin_vehicle_tools') => MenuItem::linkToRoute('Tools', 'streamline:database-setting-solid', 'admin_vehicle_tools'),
+            AdminPageRegistry::crudKey(\App\Controller\Admin\ToolCrudController::class) => MenuItem::linkTo(\App\Controller\Admin\ToolCrudController::class, 'Tools (Geräte)', 'mdi:usb-flash-drive-outline')->setAction('index'),
         ]);
         $fahrzeugStammdatenItems = $this->filterMenuItems([
             AdminPageRegistry::crudKey(\App\Controller\Admin\BrandMasterCrudController::class) => MenuItem::linkTo(\App\Controller\Admin\BrandMasterCrudController::class, 'Brand-Master', 'mdi:tag-multiple')->setAction('index'),
@@ -4660,6 +4665,14 @@ final class DashboardController extends AbstractDashboardController
         }
         if ($fahrzeugStammdatenItems) {
             yield MenuItem::subMenu('Stammdaten', 'mdi:database-search')->setSubItems($fahrzeugStammdatenItems);
+        }
+        $fahrzeugHardwareItems = $this->filterMenuItems([
+            AdminPageRegistry::crudKey(\App\Controller\Admin\HardwarePartCrudController::class) => MenuItem::linkTo(\App\Controller\Admin\HardwarePartCrudController::class, 'Teile', 'mdi:car-cog')->setAction('index'),
+            AdminPageRegistry::crudKey(\App\Controller\Admin\HardwareManufacturerCrudController::class) => MenuItem::linkTo(\App\Controller\Admin\HardwareManufacturerCrudController::class, 'Hersteller', 'mdi:factory')->setAction('index'),
+            AdminPageRegistry::crudKey(\App\Controller\Admin\HardwareCategoryCrudController::class) => MenuItem::linkTo(\App\Controller\Admin\HardwareCategoryCrudController::class, 'Kategorien', 'mdi:shape-outline')->setAction('index'),
+        ]);
+        if ($fahrzeugHardwareItems) {
+            yield MenuItem::subMenu('Hardware', 'mdi:car-wrench')->setSubItems($fahrzeugHardwareItems);
         }
 
         $scraperItems = $this->filterMenuItems([
@@ -4756,6 +4769,9 @@ final class DashboardController extends AbstractDashboardController
                 MenuItem::linkTo(PartnerWizardQuestionOptionCrudController::class, 'Antwortoptionen', 'mdi:format-list-bulleted')
                     ->setAction('index'),
 
+                MenuItem::linkTo(PartnerWizardServiceCrudController::class, 'Leistungen', 'mdi:lightning-bolt-outline')
+                    ->setAction('index'),
+
                 MenuItem::linkTo(PartnerWizardToolCrudController::class, 'Tool-Empfehlungen', 'mdi:wrench-cog')
                     ->setAction('index'),
 
@@ -4763,6 +4779,9 @@ final class DashboardController extends AbstractDashboardController
                     ->setAction('index'),
 
                 MenuItem::linkTo(PartnerWizardPackageCrudController::class, 'Pakete', 'mdi:package-variant-closed')
+                    ->setAction('index'),
+
+                MenuItem::linkTo(PartnerWizardFeatureCrudController::class, 'Paket-Features', 'mdi:format-list-checks')
                     ->setAction('index'),
 
                 MenuItem::linkTo(PartnerWizardLeadCrudController::class, 'Anfragen', 'mdi:account-convert')
@@ -4964,6 +4983,7 @@ final class DashboardController extends AbstractDashboardController
             AdminPageRegistry::crudKey(EmailKontoCrudController::class) => MenuItem::linkTo(EmailKontoCrudController::class, 'Konfiguration', 'streamline-sharp:tune-adjust-volume-solid')->setAction('index'),
             AdminPageRegistry::crudKey(EmailLabelCrudController::class) => MenuItem::linkTo(EmailLabelCrudController::class, 'Labels', 'material-symbols:label-rounded')->setAction('index'),
             AdminPageRegistry::routeKey('admin_support_newsletter') => MenuItem::linkToRoute('Newsletter', 'mdi:email-newsletter', 'admin_support_newsletter'),
+            AdminPageRegistry::crudKey(ListmonkConnectionCrudController::class) => MenuItem::linkTo(ListmonkConnectionCrudController::class, 'Listmonk-Verbindungen', 'ic:outline-email')->setAction('index'),
         ]);
         if ($emailItems) {
             $verwaltungItems[] = MenuItem::subMenu('E-Mail', 'ic:outline-email')->setSubItems($emailItems);

@@ -38,6 +38,10 @@ class EcuOptionMaster
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $moduleSlug = null;
 
+    /** Alternative Bezeichnungen (Nomenklatur), eine pro Zeile. Damit werden Optionen aus Scrapern dieser Master-Option zugeordnet. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $aliases = null;
+
     public function __toString(): string
     {
         return '' !== $this->name ? $this->name : ('EcuOptionMaster #' . ($this->id ?? 0));
@@ -106,6 +110,28 @@ class EcuOptionMaster
         $this->icon = $icon;
 
         return $this;
+    }
+
+    public function getAliases(): ?string
+    {
+        return $this->aliases;
+    }
+
+    public function setAliases(?string $aliases): static
+    {
+        $this->aliases = $aliases;
+
+        return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getAliasList(): array
+    {
+        $lines = preg_split('/\R/u', (string) $this->aliases) ?: [];
+
+        return array_values(array_filter(array_map('trim', $lines), static fn (string $line): bool => '' !== $line));
     }
 
     public function getModuleSlug(): ?string

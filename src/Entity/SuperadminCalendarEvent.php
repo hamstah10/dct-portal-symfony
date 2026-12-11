@@ -9,6 +9,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'superadmin_calendar_event')]
 #[ORM\Index(name: 'IDX_SUPERADMIN_CALENDAR_EVENT_STARTS', columns: ['starts_at'])]
+#[ORM\UniqueConstraint(name: 'UNIQ_SUPERADMIN_CALENDAR_EVENT_EXTERNAL', columns: ['external_source', 'external_uid'])]
 class SuperadminCalendarEvent
 {
     #[ORM\Id]
@@ -48,6 +49,14 @@ class SuperadminCalendarEvent
 
     #[ORM\Column(name: 'ends_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $endsAt;
+
+    /** Herkunft bei importierten Terminen, z. B. 'calcom'. NULL = im Portal angelegt. */
+    #[ORM\Column(name: 'external_source', length: 30, nullable: true)]
+    private ?string $externalSource = null;
+
+    /** Buchungs-UID im Fremdsystem (cal.com booking uid). */
+    #[ORM\Column(name: 'external_uid', length: 190, nullable: true)]
+    private ?string $externalUid = null;
 
     #[ORM\Column(name: 'created_at', type: Types::DATETIME_IMMUTABLE)]
     private \DateTimeImmutable $createdAt;
@@ -107,6 +116,14 @@ class SuperadminCalendarEvent
     public function getEndsAt(): \DateTimeImmutable { return $this->endsAt; }
 
     public function setEndsAt(\DateTimeImmutable $endsAt): static { $this->endsAt = $endsAt; return $this; }
+
+    public function getExternalSource(): ?string { return $this->externalSource; }
+
+    public function setExternalSource(?string $externalSource): static { $this->externalSource = $externalSource; return $this; }
+
+    public function getExternalUid(): ?string { return $this->externalUid; }
+
+    public function setExternalUid(?string $externalUid): static { $this->externalUid = $externalUid; return $this; }
 
     public function setUpdatedAt(\DateTimeImmutable $updatedAt): static { $this->updatedAt = $updatedAt; return $this; }
 }

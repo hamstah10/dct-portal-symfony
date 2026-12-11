@@ -11,7 +11,7 @@ export type SelectOption = {
   numericValue?: number;
 };
 
-export type WizardQuestionType = 'generic' | 'vehicleType' | 'toolManufacturer' | 'volume';
+export type WizardQuestionType = 'generic' | 'vehicleType' | 'toolManufacturer' | 'service' | 'volume';
 
 export type WizardFieldType = 'text' | 'textarea' | 'email' | 'select' | 'checkbox' | 'radio';
 
@@ -163,6 +163,8 @@ export type WizardRecommendation = {
   cta: string;
   summary: string;
   bullets: string[];
+  /** Icon-URL je Feature-Text (aus packageFeatureItems), sofern gepflegt. */
+  bulletIcons?: Record<string, string>;
   recommendedTools?: RecommendedTool[];
   recommendedProducts?: ToolProduct[];
   toolDirection?: string;

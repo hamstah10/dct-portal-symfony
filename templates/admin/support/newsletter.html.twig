@@ -1,310 +1,515 @@
 {% extends '@EasyAdmin/page/content.html.twig' %}
 
-{% block content_title %}Support / Newsletter{% endblock %}
+{% block content_title %}Newsletter / Listmonk{% endblock %}
 
 {% block main %}
-    <div class="container-fluid px-0">
+    {% set lm_crud_url = ea_url().setController('App\\Controller\\Admin\\ListmonkConnectionCrudController').setAction('index') %}
+    {% set lm_new_url = ea_url().setController('App\\Controller\\Admin\\ListmonkConnectionCrudController').setAction('new') %}
+    <div class="container-fluid px-0 lm-page">
+        <div class="card border-0 shadow-sm mb-3">
+            <div class="card-body py-3">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="fw-semibold me-2">Firma</span>
+                    <div id="lm-firms" class="d-flex flex-wrap gap-2">
+                        <span class="text-muted small">Firmen werden geladen...</span>
+                    </div>
+                    <div class="ms-auto d-flex gap-2">
+                        <a class="btn btn-outline-secondary btn-sm" href="{{ lm_crud_url }}">Verbindungen verwalten</a>
+                        <a class="btn btn-primary btn-sm" href="{{ lm_new_url }}">+ Firma verbinden</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="lm-main" class="d-none">
         <div class="card border-0 shadow-sm mb-4">
             <div class="card-body">
-                <h5 class="card-title mb-3">Brevo Anbindung</h5>
-                <div class="row g-3 align-items-end">
-                    <div class="col-12 col-lg-4">
-                        <label class="form-label">Brevo Liste</label>
-                        <div class="form-control-plaintext">Liste #10 (fix)</div>
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                    <div>
+                        <h5 class="card-title mb-1">Listmonk – <span id="lm-firma-name">–</span></h5>
+                        <div class="text-muted small" id="lm-base-url">–</div>
                     </div>
-                    <div class="col-12 col-lg-3">
+                    <div class="d-flex gap-2">
+                        <a id="lm-open" class="btn btn-outline-secondary btn-sm d-none" href="#" target="_blank" rel="noopener">Listmonk öffnen</a>
+                        <button id="lm-reload" class="btn btn-outline-secondary btn-sm" type="button">Verbindung prüfen</button>
+                    </div>
+                </div>
+
+                <div id="lm-status" class="alert alert-info">Verbindung wird geprüft...</div>
+
+                <div id="lm-setup" class="lm-setup d-none">
+                    <p class="mb-1"><strong>Die Verbindung dieser Firma ist unvollständig.</strong></p>
+                    <p class="mb-0 small text-muted">
+                        URL, API-Benutzer und Token unter <a id="lm-edit-link" href="{{ lm_crud_url }}">Verbindung bearbeiten</a> eintragen.
+                        Den API-Benutzer in Listmonk unter <em>Admin → Benutzer</em> anlegen (Typ „API“, Rolle mit Rechten für Abonnenten, Listen und Kampagnen).
+                    </p>
+                </div>
+
+                <div class="row g-3 align-items-start" id="lm-controls">
+                    <div class="col-12 col-xl-4">
+                        <label class="form-label">Ziel-Listen</label>
+                        <div id="lm-lists" class="lm-lists">
+                            <div class="text-muted small">Listen werden geladen...</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6 col-xl-3">
+                        <label class="form-label">Limit</label>
+                        <input id="lm-limit" type="number" min="0" step="1" value="0" class="form-control" />
+                        <div class="form-text">0 = alle Kunden dieser Firma mit Newsletter-Flag.</div>
+
+                        <div class="form-check mt-3">
+                            <input class="form-check-input" type="checkbox" id="lm-preconfirm" checked>
+                            <label class="form-check-label" for="lm-preconfirm">Abos direkt bestätigen</label>
+                            <div class="form-text">Aus = Listmonk verschickt bei Double-Opt-In-Listen eine Bestätigungs-Mail.</div>
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-6 col-xl-2">
                         <label class="form-label">Aktionen</label>
                         <div class="d-grid gap-2">
-                            <button id="brevo-sync" class="btn btn-primary" type="button">
-                                Newsletter Kontakte syncen
-                            </button>
-                            <button id="brevo-sync-test" class="btn btn-outline-primary" type="button">
-                                Test-Sync (10 Kontakte)
-                            </button>
+                            <button id="lm-sync" class="btn btn-primary" type="button">Kontakte syncen</button>
+                            <button id="lm-sync-test" class="btn btn-outline-primary" type="button">Test-Sync (10)</button>
+                            <button id="lm-sync-stop" class="btn btn-outline-danger d-none" type="button">Abbrechen</button>
                         </div>
                     </div>
-                    <div class="col-12 col-lg-3">
-                        <label class="form-label">Limit</label>
-                        <input id="brevo-limit" type="number" min="0" step="1" value="0" class="form-control" />
-                        <div class="form-text">0 = alle. Für Tests z. B. 10.</div>
-                    </div>
-                    <div class="col-12 col-lg-5">
-                        <div class="brevo-stats">
-                            <div class="brevo-stat">
-                                <div class="brevo-stat-label">Kunden gesamt</div>
-                                <div class="brevo-stat-value" id="brevo-stat-total">-</div>
-                            </div>
-                            <div class="brevo-stat">
-                                <div class="brevo-stat-label">Newsletter aktiv</div>
-                                <div class="brevo-stat-value" id="brevo-stat-newsletter">-</div>
-                            </div>
-                            <div class="brevo-stat">
-                                <div class="brevo-stat-label">Mit E-Mail</div>
-                                <div class="brevo-stat-value" id="brevo-stat-email">-</div>
-                            </div>
+                    <div class="col-12 col-xl-3">
+                        <div class="lm-stats">
+                            <div><div class="lm-stat-label">Kunden</div><div class="lm-stat-value" id="lm-stat-total">-</div></div>
+                            <div><div class="lm-stat-label">Newsletter</div><div class="lm-stat-value" id="lm-stat-newsletter">-</div></div>
+                            <div><div class="lm-stat-label">Mit E-Mail</div><div class="lm-stat-value" id="lm-stat-email">-</div></div>
+                            <div><div class="lm-stat-label">Synchronisiert</div><div class="lm-stat-value" id="lm-stat-synced">-</div></div>
                         </div>
                         <div class="form-text mt-2">
-                            Quelle: Kunden mit Newsletter-Flag. Sync erstellt/aktualisiert Brevo Kontakte.
+                            Bestehende Abonnenten werden ergänzt (Listen bleiben erhalten). Abgemeldete (blocklisted) werden nicht verändert.
                         </div>
                     </div>
                 </div>
-                <div id="brevo-status" class="alert alert-info mt-4">
-                    Brevo Status wird geladen...
-                </div>
-                <div id="brevo-result" class="mt-3"></div>
-            </div>
-        </div>
 
-        <div class="card border-0 shadow-sm mb-4">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="card-title mb-0">Synchronisierte Kunden</h5>
-                    <div class="d-flex gap-2">
-                        <button id="brevo-synced-reload" class="btn btn-outline" type="button">
-                            Liste aktualisieren
-                        </button>
-                        <button id="brevo-synced-clear" class="btn btn-outline-danger" type="button">
-                            Sync-Status löschen
-                        </button>
+                <div id="lm-progress" class="mt-4 d-none">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span id="lm-progress-label">0 / 0</span>
+                        <span id="lm-progress-counts"></span>
+                    </div>
+                    <div class="progress" style="height: 8px;">
+                        <div id="lm-progress-bar" class="progress-bar" role="progressbar" style="width: 0%"></div>
                     </div>
                 </div>
-                <div id="brevo-synced-status" class="text-muted">Liste wird geladen...</div>
-                <div class="table-responsive mt-3">
-                    <table class="table table-sm align-middle">
-                        <thead>
-                            <tr>
-                                <th style="width: 80px;">ID</th>
-                                <th>Kunde</th>
-                                <th>E-Mail</th>
-                                <th style="width: 180px;">Synced am</th>
-                            </tr>
-                        </thead>
-                        <tbody id="brevo-synced-body">
-                            <tr>
-                                <td colspan="4" class="text-muted">Noch keine Daten.</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <div id="lm-errors" class="mt-3"></div>
             </div>
         </div>
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <p class="mb-0 text-muted">Hier kommt die Newsletter-Verwaltung (Abonnenten, Kampagnen) hin.</p>
+        <div class="row g-4">
+            <div class="col-12 col-xxl-7">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="card-title mb-0">Synchronisierte Kunden</h5>
+                            <div class="d-flex gap-2">
+                                <button id="lm-synced-reload" class="btn btn-outline-secondary btn-sm" type="button">Aktualisieren</button>
+                                <button id="lm-synced-clear" class="btn btn-outline-danger btn-sm" type="button">Sync-Status löschen</button>
+                            </div>
+                        </div>
+                        <div id="lm-synced-status" class="text-muted small">Liste wird geladen...</div>
+                        <div class="table-responsive mt-2">
+                            <table class="table table-sm align-middle">
+                                <thead>
+                                    <tr>
+                                        <th style="width: 80px;">ID</th>
+                                        <th>Kunde</th>
+                                        <th>E-Mail</th>
+                                        <th style="width: 110px;">Listmonk-ID</th>
+                                        <th style="width: 150px;">Synced am</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="lm-synced-body">
+                                    <tr><td colspan="5" class="text-muted">Noch keine Daten.</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-xxl-5">
+                <div class="card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5 class="card-title mb-0">Kampagnen</h5>
+                            <button id="lm-campaigns-reload" class="btn btn-outline-secondary btn-sm" type="button">Aktualisieren</button>
+                        </div>
+                        <div id="lm-campaigns" class="text-muted small">Kampagnen werden geladen...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+
+        <div id="lm-empty" class="card border-0 shadow-sm d-none">
+            <div class="card-body text-center py-5">
+                <h5 class="mb-2">Noch keine Firma mit Listmonk verbunden</h5>
+                <p class="text-muted mb-3">Jede Firma bekommt ihre eigene Listmonk-Verbindung (URL, API-Benutzer, Token, Standard-Listen).</p>
+                <a class="btn btn-primary" href="{{ lm_new_url }}">Erste Firma verbinden</a>
             </div>
         </div>
     </div>
 
     <script>
-        const syncBtn = document.getElementById('brevo-sync');
-        const statusBox = document.getElementById('brevo-status');
-        const resultBox = document.getElementById('brevo-result');
-        const limitInput = document.getElementById('brevo-limit');
-        const statTotal = document.getElementById('brevo-stat-total');
-        const statNewsletter = document.getElementById('brevo-stat-newsletter');
-        const statEmail = document.getElementById('brevo-stat-email');
-        const syncTestBtn = document.getElementById('brevo-sync-test');
-        const syncedReloadBtn = document.getElementById('brevo-synced-reload');
-        const syncedClearBtn = document.getElementById('brevo-synced-clear');
-        const syncedStatus = document.getElementById('brevo-synced-status');
-        const syncedBody = document.getElementById('brevo-synced-body');
+        (() => {
+            const urls = {
+                connections: '{{ path('admin_listmonk_newsletter_connections') }}',
+                status: '{{ path('admin_listmonk_newsletter_status') }}',
+                stats: '{{ path('admin_listmonk_newsletter_stats') }}',
+                sync: '{{ path('admin_listmonk_newsletter_sync') }}',
+                synced: '{{ path('admin_listmonk_newsletter_synced') }}',
+                clearSynced: '{{ path('admin_listmonk_newsletter_clear_synced') }}',
+                campaigns: '{{ path('admin_listmonk_newsletter_campaigns') }}',
+            };
+            const $ = (id) => document.getElementById(id);
+            const statusBox = $('lm-status');
+            const listsBox = $('lm-lists');
+            const BATCH = 25;
+            let baseUrl = '';
+            let stopRequested = false;
+            let running = false;
+            let connections = [];
+            let connectionId = Number(new URLSearchParams(window.location.search).get('connection') || 0);
+            const editUrlTemplate = '{{ ea_url().setController('App\\Controller\\Admin\\ListmonkConnectionCrudController').setAction('edit').setEntityId('__ID__')|e('js') }}';
 
-        const statsUrl = '{{ path('admin_brevo_newsletter_stats') }}';
-        const syncUrl = '{{ path('admin_brevo_newsletter_sync') }}';
-        const syncedUrl = '{{ path('admin_brevo_newsletter_synced') }}';
-        const clearSyncedUrl = '{{ path('admin_brevo_newsletter_clear_synced') }}';
+            const withConnection = (url) => `${url}${url.includes('?') ? '&' : '?'}connection=${encodeURIComponent(connectionId)}`;
 
-        const setStatus = (type, message) => {
-            statusBox.className = `alert alert-${type}`;
-            statusBox.textContent = message;
-        };
+            const esc = (value) => String(value ?? '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-        const renderResult = (payload) => {
-            if (!payload) {
-                resultBox.innerHTML = '';
-                return;
-            }
-            resultBox.innerHTML = `
-                <div class="brevo-result-card">
-                    <div class="brevo-result-header">Sync Ergebnis</div>
-                    <pre>${escapeHtml(JSON.stringify(payload, null, 2))}</pre>
-                </div>
-            `;
-        };
+            const setStatus = (type, html) => {
+                statusBox.className = `alert alert-${type}`;
+                statusBox.innerHTML = html;
+            };
 
-        const escapeHtml = (value) => String(value ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+            const getJson = async (url, options = {}) => {
+                const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest', ...(options.body ? { 'Content-Type': 'application/json' } : {}) }, ...options });
+                let payload = null;
+                try { payload = await response.json(); } catch (_) { /* ignore */ }
+                if (!payload) throw new Error(`HTTP ${response.status}`);
+                return payload;
+            };
 
-        const renderSyncedList = (items) => {
-            if (!Array.isArray(items) || items.length === 0) {
-                syncedBody.innerHTML = '<tr><td colspan="4" class="text-muted">Keine synchronisierten Kunden gefunden.</td></tr>';
-                return;
-            }
+            const selectedListIds = () => Array.from(listsBox.querySelectorAll('input[type=checkbox]:checked')).map((el) => Number(el.value));
 
-            syncedBody.innerHTML = items.map((item) => `
-                <tr>
-                    <td>${escapeHtml(item.id)}</td>
-                    <td>${escapeHtml(item.name || '')}</td>
-                    <td>${escapeHtml(item.email || '')}</td>
-                    <td>${escapeHtml(item.syncedAt || '')}</td>
-                </tr>
-            `).join('');
-        };
-
-        const loadSynced = async () => {
-            syncedStatus.textContent = 'Liste wird geladen...';
-            try {
-                const response = await fetch(syncedUrl);
-                const payload = await response.json();
-                if (!payload.success) {
-                    syncedStatus.textContent = payload.message || 'Fehler beim Laden der Liste.';
+            const renderFirms = () => {
+                const box = $('lm-firms');
+                if (!connections.length) {
+                    box.innerHTML = '';
                     return;
                 }
-
-                syncedStatus.textContent = `Gesamt: ${payload.data?.total ?? 0}`;
-                renderSyncedList(payload.data?.items || []);
-            } catch (error) {
-                syncedStatus.textContent = `Fehler: ${error.message}`;
-            }
-        };
-
-        const clearSynced = async () => {
-            syncedStatus.textContent = 'Sync-Status wird gelöscht...';
-            try {
-                const response = await fetch(clearSyncedUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify({ confirm: true })
+                box.innerHTML = connections.map((c) => `
+                    <button type="button" class="btn btn-sm ${c.id === connectionId ? 'btn-primary' : 'btn-outline-secondary'}" data-connection="${esc(c.id)}">
+                        ${esc(c.firma)}
+                        <span class="badge ${c.id === connectionId ? 'text-bg-light' : 'text-bg-secondary'} ms-1">${esc(c.newsletter)}</span>
+                        ${!c.active ? '<span class="badge text-bg-warning ms-1">inaktiv</span>' : ''}
+                        ${!c.configured ? '<span class="badge text-bg-danger ms-1">unvollständig</span>' : ''}
+                    </button>`).join('');
+                box.querySelectorAll('button[data-connection]').forEach((btn) => {
+                    btn.addEventListener('click', () => selectConnection(Number(btn.dataset.connection)));
                 });
-                const payload = await response.json();
-                if (!payload.success) {
-                    syncedStatus.textContent = payload.message || 'Fehler beim Löschen.';
-                    return;
-                }
+            };
 
-                const cleared = payload.data?.cleared ?? 0;
-                syncedStatus.textContent = `Sync-Status gelöscht (${cleared}).`;
-                renderSyncedList([]);
-                loadSynced();
-            } catch (error) {
-                syncedStatus.textContent = `Fehler: ${error.message}`;
-            }
-        };
-
-        const loadStats = async () => {
-            try {
-                const response = await fetch(statsUrl);
-                const payload = await response.json();
-                if (!payload.success) {
-                    return;
-                }
-                const data = payload.data || {};
-                statTotal.textContent = data.total ?? '-';
-                statNewsletter.textContent = data.newsletter ?? '-';
-                statEmail.textContent = data.withEmail ?? '-';
-            } catch (error) {
-                // ignore
-            }
-        };
-
-        setStatus('info', 'Brevo Liste #10 ist fix hinterlegt.');
-
-        const runSync = async (limitOverride = null) => {
-            setStatus('info', 'Sync läuft...');
-            renderResult(null);
-
-            const limitValue = Number(limitInput?.value || 0);
-            const requestPayload = { listId: 10 };
-            const effectiveLimit = Number.isFinite(limitOverride) && limitOverride !== null
-                ? Number(limitOverride)
-                : limitValue;
-            if (effectiveLimit > 0) {
-                requestPayload.limit = effectiveLimit;
-            }
-
-            try {
-                const response = await fetch(syncUrl, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: JSON.stringify(requestPayload)
-                });
-                const responsePayload = await response.json();
-                if (!responsePayload.success) {
-                    setStatus('danger', responsePayload.message || 'Sync fehlgeschlagen.');
-                    renderResult(responsePayload);
-                    return;
-                }
-
-                setStatus('success', 'Sync abgeschlossen.');
-                renderResult(responsePayload.data || responsePayload);
+            const selectConnection = (id) => {
+                if (running) return;
+                connectionId = id;
+                const url = new URL(window.location.href);
+                url.searchParams.set('connection', String(id));
+                window.history.replaceState(null, '', url);
+                const current = connections.find((c) => c.id === id);
+                $('lm-firma-name').textContent = current?.firma || '–';
+                $('lm-edit-link').href = editUrlTemplate.replace('__ID__', String(id));
+                $('lm-progress').classList.add('d-none');
+                $('lm-errors').innerHTML = '';
+                renderFirms();
+                loadStatus().then(() => { loadSynced(); loadCampaigns(); });
                 loadStats();
-                loadSynced();
-            } catch (error) {
-                setStatus('danger', `Sync Fehler: ${error.message}`);
-            }
-        };
+            };
 
-        syncBtn?.addEventListener('click', () => runSync());
-        syncTestBtn?.addEventListener('click', () => runSync(10));
-        syncedReloadBtn?.addEventListener('click', () => loadSynced());
-        syncedClearBtn?.addEventListener('click', () => clearSynced());
+            const loadConnections = async () => {
+                try {
+                    const payload = await getJson(urls.connections);
+                    connections = payload.data || [];
+                } catch (error) {
+                    $('lm-firms').innerHTML = `<span class="text-danger small">Fehler: ${esc(error.message)}</span>`;
+                    return;
+                }
+                if (!connections.length) {
+                    $('lm-firms').innerHTML = '<span class="text-muted small">Keine Verbindungen</span>';
+                    $('lm-empty').classList.remove('d-none');
+                    return;
+                }
+                $('lm-main').classList.remove('d-none');
+                if (!connections.some((c) => c.id === connectionId)) {
+                    connectionId = (connections.find((c) => c.active && c.configured) || connections[0]).id;
+                }
+                selectConnection(connectionId);
+            };
 
-        loadStats();
-        loadSynced();
+            const renderLists = (lists, defaultListIds) => {
+                if (!lists.length) {
+                    listsBox.innerHTML = '<div class="text-muted small">In Listmonk sind noch keine Listen angelegt.</div>';
+                    return;
+                }
+                listsBox.innerHTML = lists.map((list) => `
+                    <label class="lm-list">
+                        <input type="checkbox" value="${esc(list.id)}" ${defaultListIds.includes(list.id) || (lists.length === 1) ? 'checked' : ''}>
+                        <span class="lm-list-name">${esc(list.name)}</span>
+                        <span class="lm-badges">
+                            <span class="badge text-bg-secondary">#${esc(list.id)}</span>
+                            ${list.optin === 'double' ? '<span class="badge text-bg-warning">Double-Opt-In</span>' : ''}
+                            ${list.type === 'private' ? '<span class="badge text-bg-dark">privat</span>' : ''}
+                            ${list.subscriberCount !== null ? `<span class="badge text-bg-light">${esc(list.subscriberCount)} Abos</span>` : ''}
+                        </span>
+                    </label>
+                `).join('');
+            };
+
+            const loadStatus = async () => {
+                setStatus('info', 'Verbindung wird geprüft...');
+                $('lm-setup').classList.add('d-none');
+                try {
+                    const payload = await getJson(withConnection(urls.status));
+                    const data = payload.data || {};
+                    baseUrl = data.baseUrl || '';
+                    $('lm-base-url').textContent = baseUrl || 'Keine URL konfiguriert';
+                    $('lm-open').classList.toggle('d-none', !baseUrl);
+                    if (baseUrl) $('lm-open').href = `${baseUrl}/admin/`;
+
+                    $('lm-preconfirm').checked = data.preconfirm !== false;
+                    if (!data.configured) {
+                        setStatus('warning', 'Listmonk-Verbindung dieser Firma ist unvollständig.');
+                        $('lm-setup').classList.remove('d-none');
+                        listsBox.innerHTML = '<div class="text-muted small">–</div>';
+                        return;
+                    }
+                    if (!payload.success) {
+                        setStatus('danger', `Keine Verbindung zu Listmonk: ${esc(payload.message)}${payload.status ? ` (HTTP ${esc(payload.status)})` : ''}`);
+                        listsBox.innerHTML = '<div class="text-muted small">–</div>';
+                        return;
+                    }
+                    setStatus(data.active ? 'success' : 'warning', `Verbunden – ${esc((data.lists || []).length)} Listen gefunden.${data.active ? '' : ' Verbindung ist deaktiviert, Sync gesperrt.'}`);
+                    renderLists(data.lists || [], (data.defaultListIds || []).map(Number));
+                } catch (error) {
+                    setStatus('danger', `Fehler: ${esc(error.message)}`);
+                }
+            };
+
+            const loadStats = async () => {
+                try {
+                    const payload = await getJson(withConnection(urls.stats));
+                    const data = payload.data || {};
+                    $('lm-stat-total').textContent = data.total ?? '-';
+                    $('lm-stat-newsletter').textContent = data.newsletter ?? '-';
+                    $('lm-stat-email').textContent = data.withEmail ?? '-';
+                    $('lm-stat-synced').textContent = data.synced ?? '-';
+                } catch (_) { /* ignore */ }
+            };
+
+            const loadSynced = async () => {
+                $('lm-synced-status').textContent = 'Liste wird geladen...';
+                try {
+                    const payload = await getJson(withConnection(urls.synced));
+                    const items = payload.data?.items || [];
+                    $('lm-synced-status').textContent = `Angezeigt: ${items.length} (neueste zuerst)`;
+                    $('lm-synced-body').innerHTML = items.length
+                        ? items.map((item) => `
+                            <tr>
+                                <td>${esc(item.id)}</td>
+                                <td>${esc(item.name)}</td>
+                                <td>${esc(item.email)}</td>
+                                <td>${item.subscriberId && baseUrl ? `<a href="${esc(baseUrl)}/admin/subscribers/${esc(item.subscriberId)}" target="_blank" rel="noopener">#${esc(item.subscriberId)}</a>` : esc(item.subscriberId ?? '')}</td>
+                                <td>${esc(item.syncedAt)}</td>
+                            </tr>`).join('')
+                        : '<tr><td colspan="5" class="text-muted">Keine synchronisierten Kunden.</td></tr>';
+                } catch (error) {
+                    $('lm-synced-status').textContent = `Fehler: ${error.message}`;
+                }
+            };
+
+            const statusLabels = { draft: 'Entwurf', scheduled: 'Geplant', running: 'Läuft', paused: 'Pausiert', finished: 'Versendet', cancelled: 'Abgebrochen' };
+            const statusColors = { draft: 'secondary', scheduled: 'info', running: 'primary', paused: 'warning', finished: 'success', cancelled: 'danger' };
+
+            const loadCampaigns = async () => {
+                const box = $('lm-campaigns');
+                box.textContent = 'Kampagnen werden geladen...';
+                try {
+                    const payload = await getJson(withConnection(urls.campaigns));
+                    if (!payload.success) {
+                        box.textContent = payload.message || 'Kampagnen konnten nicht geladen werden.';
+                        return;
+                    }
+                    const items = payload.data?.items || [];
+                    if (!items.length) {
+                        box.innerHTML = 'Noch keine Kampagnen.' + (baseUrl ? ` <a href="${esc(baseUrl)}/admin/campaigns/new" target="_blank" rel="noopener">Kampagne anlegen</a>` : '');
+                        return;
+                    }
+                    box.innerHTML = `<div class="list-group list-group-flush">${items.map((c) => `
+                        <a class="list-group-item list-group-item-action px-0" ${baseUrl ? `href="${esc(baseUrl)}/admin/campaigns/${esc(c.id)}" target="_blank" rel="noopener"` : ''}>
+                            <div class="d-flex justify-content-between gap-2">
+                                <strong class="text-truncate">${esc(c.name)}</strong>
+                                <span class="badge text-bg-${statusColors[c.status] || 'secondary'}">${esc(statusLabels[c.status] || c.status)}</span>
+                            </div>
+                            <div class="small text-muted text-truncate">${esc(c.subject)}</div>
+                            <div class="small text-muted">${esc(c.lists.join(', '))} · ${esc(c.sent)} / ${esc(c.toSend)} gesendet</div>
+                        </a>`).join('')}</div>`;
+                } catch (error) {
+                    box.textContent = `Fehler: ${error.message}`;
+                }
+            };
+
+            const setRunning = (value) => {
+                running = value;
+                $('lm-sync').disabled = value;
+                $('lm-sync-test').disabled = value;
+                $('lm-sync-stop').classList.toggle('d-none', !value);
+                $('lm-firms').querySelectorAll('button').forEach((btn) => { btn.disabled = value; });
+            };
+
+            const runSync = async (limitOverride = null) => {
+                if (running) return;
+                const listIds = selectedListIds();
+                if (!listIds.length) {
+                    setStatus('warning', 'Bitte mindestens eine Ziel-Liste wählen.');
+                    return;
+                }
+
+                const limit = limitOverride ?? Math.max(0, Number($('lm-limit').value || 0));
+                const preconfirm = $('lm-preconfirm').checked;
+                const totals = { created: 0, updated: 0, blocklisted: 0, skipped: 0, processed: 0 };
+                const errors = [];
+                let offset = 0;
+                let total = 0;
+
+                stopRequested = false;
+                setRunning(true);
+                $('lm-progress').classList.remove('d-none');
+                $('lm-errors').innerHTML = '';
+                setStatus('info', 'Sync läuft...');
+
+                try {
+                    while (true) {
+                        const payload = await getJson(urls.sync, {
+                            method: 'POST',
+                            body: JSON.stringify({ connection: connectionId, listIds, offset, batch: BATCH, limit, preconfirm }),
+                        });
+                        if (!payload.success) throw new Error(payload.message || 'Sync fehlgeschlagen.');
+
+                        const data = payload.data;
+                        for (const key of Object.keys(totals)) totals[key] += Number(data[key] || 0);
+                        errors.push(...(data.errors || []));
+                        total = data.total;
+                        offset = data.nextOffset;
+
+                        const pct = total > 0 ? Math.min(100, Math.round((offset / total) * 100)) : 100;
+                        $('lm-progress-bar').style.width = `${pct}%`;
+                        $('lm-progress-label').textContent = `${offset} / ${total}`;
+                        $('lm-progress-counts').textContent = `neu ${totals.created} · aktualisiert ${totals.updated} · abgemeldet ${totals.blocklisted} · übersprungen ${totals.skipped} · Fehler ${errors.length}`;
+
+                        if (data.aborted) throw new Error(`Abgebrochen: ${data.errors?.slice(-1)[0]?.message || 'Listmonk-Fehler'}`);
+                        if (data.done || stopRequested) break;
+                    }
+                    setStatus(errors.length ? 'warning' : 'success', stopRequested ? 'Sync abgebrochen.' : `Sync abgeschlossen${errors.length ? ` mit ${errors.length} Fehlern` : ''}.`);
+                } catch (error) {
+                    setStatus('danger', esc(error.message));
+                } finally {
+                    setRunning(false);
+                    if (errors.length) {
+                        $('lm-errors').innerHTML = `<details class="lm-errors"><summary>${errors.length} Fehler anzeigen</summary><ul class="mb-0">${errors.map((e) => `<li><strong>${esc(e.email)}</strong>: ${esc(e.message)}${e.status ? ` (HTTP ${esc(e.status)})` : ''}</li>`).join('')}</ul></details>`;
+                    }
+                    loadStats();
+                    loadSynced();
+                }
+            };
+
+            $('lm-reload').addEventListener('click', () => { loadStatus(); loadCampaigns(); });
+            $('lm-sync').addEventListener('click', () => runSync());
+            $('lm-sync-test').addEventListener('click', () => runSync(10));
+            $('lm-sync-stop').addEventListener('click', () => { stopRequested = true; });
+            $('lm-synced-reload').addEventListener('click', loadSynced);
+            $('lm-campaigns-reload').addEventListener('click', loadCampaigns);
+            $('lm-synced-clear').addEventListener('click', async () => {
+                const firma = connections.find((c) => c.id === connectionId)?.firma || 'diese Firma';
+                if (!confirm(`Sync-Status aller Kunden von ${firma} löschen? (Listmonk selbst bleibt unverändert)`)) return;
+                try {
+                    const payload = await getJson(urls.clearSynced, { method: 'POST', body: JSON.stringify({ connection: connectionId, confirm: true }) });
+                    $('lm-synced-status').textContent = `Sync-Status gelöscht (${payload.data?.cleared ?? 0}).`;
+                    loadStats();
+                    loadSynced();
+                } catch (error) {
+                    $('lm-synced-status').textContent = `Fehler: ${error.message}`;
+                }
+            });
+
+            loadConnections();
+        })();
     </script>
 
     <style>
-        .brevo-stats {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-            gap: 12px;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 12px 14px;
+        .lm-lists {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 240px;
+            overflow-y: auto;
         }
 
-        .brevo-stat-label {
+        .lm-list {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 8px 10px;
+            border: 1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        .lm-list-name {
+            font-weight: 600;
+        }
+
+        .lm-badges {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-left: auto;
+        }
+
+        .lm-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            padding: 12px 14px;
+            border: 1px solid var(--border-color, rgba(148, 163, 184, 0.35));
+            border-radius: 12px;
+        }
+
+        .lm-stat-label {
             font-size: 11px;
             text-transform: uppercase;
             letter-spacing: 0.08em;
-            color: #64748b;
+            opacity: 0.7;
         }
 
-        .brevo-stat-value {
+        .lm-stat-value {
             font-size: 18px;
             font-weight: 700;
-            color: #0f172a;
         }
 
-        .brevo-result-card {
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 12px 14px;
+        .lm-setup pre {
+            padding: 10px 12px;
+            border-radius: 8px;
             background: #0f172a;
             color: #e2e8f0;
-        }
-
-        .brevo-result-header {
-            font-weight: 600;
-            margin-bottom: 8px;
-        }
-
-        .brevo-result-card pre {
-            margin: 0;
-            white-space: pre-wrap;
             font-size: 12px;
+        }
+
+        .lm-errors summary {
+            cursor: pointer;
+            font-weight: 600;
         }
     </style>
 {% endblock %}

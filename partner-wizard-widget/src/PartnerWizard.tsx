@@ -50,7 +50,7 @@ const FALLBACK_STEPS: WizardStepConfig[] = [
   {
     key: 'offerVolume', label: 'Angebot & Volumen', type: 'questions',
     questions: [
-      { answerKey: 'services', title: 'Welche Leistungen willst du anbieten?', questionType: 'generic', multiSelect: true, options: serviceOptions },
+      { answerKey: 'services', title: 'Welche Leistungen willst du anbieten?', questionType: 'service', multiSelect: true, options: serviceOptions },
       { answerKey: 'website', title: 'Welche Website möchtest du anbieten?', questionType: 'generic', multiSelect: false, options: websiteOptions },
       {
         answerKey: 'volume', title: 'Wie viele Fahrzeuge erwartest du?', questionType: 'volume', multiSelect: false,
@@ -321,7 +321,7 @@ function OptionCard({
       )}
       <div className="tfdWizard__optionBody">
         <strong><Editable target={optionTarget(option, 'title')} value={option.title} title="Antwortoption: Titel" /></strong>
-        <span><Editable target={optionTarget(option, 'text')} value={option.text} title="Antwortoption: Text" multiline nullable /></span>
+        <span className="tfdWizard__optionText"><Editable target={optionTarget(option, 'text')} value={option.text} title="Antwortoption: Beschreibung" multiline nullable rich /></span>
       </div>
       {onDelete && <DeleteMark label="Antwort löschen" onDelete={onDelete} />}
     </button>
@@ -727,6 +727,9 @@ export function PartnerWizard({
         )}
         {withAddOption && (
           <button type="button" onClick={() => setStructureDialog({ kind: 'option', question })} disabled={structureBusy}>+ Antwort</button>
+        )}
+        {question.questionType === 'service' && (
+          <small>Antworten = aktive Leistungen des Clients (EasyAdmin → Partner Wizard → Leistungen / Einstellungen)</small>
         )}
         <button type="button" className="tfdEdit__danger" onClick={() => removeQuestion(question)} disabled={structureBusy}>{kind} löschen</button>
       </div>
@@ -1669,9 +1672,15 @@ export function PartnerWizard({
             <div className="tfdWizard__extrasPanel">
               <span><Txt k="recommendation.extrasTitle" /></span>
               <ul>
-                {extras.map((extra) => (
-                  <li key={extra}>{extra === extraApi ? <Txt k="recommendation.extraApi" /> : extra}</li>
-                ))}
+                {extras.map((extra) => {
+                  const icon = recommendation.bulletIcons?.[extra];
+                  return (
+                    <li key={extra} className={icon ? 'tfdWizard__extra--icon' : undefined}>
+                      {icon && <img src={icon} alt="" className="tfdWizard__extraIcon" />}
+                      {extra === extraApi ? <Txt k="recommendation.extraApi" /> : extra}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </section>
@@ -1755,7 +1764,7 @@ export function PartnerWizard({
                   )}
                 </b>
                 <span>
-                  <Editable target={step.id ? { target: 'step', id: step.id, field: 'label' } : null} value={step.label} title="Schritt: Bezeichnung" />
+                  <Editable target={step.id ? { target: 'step', id: step.id, field: 'label' } : null} value={step.label} title="Schritt: Bezeichnung" pencil />
                 </span>
               </button>
             );
@@ -1775,7 +1784,7 @@ export function PartnerWizard({
           disabled={stepIndex === 0}
           data-testid="wizard-back-button"
         >
-          <Txt k="nav.back" />
+          <Txt k="nav.back" pencil />
         </button>
 
         {currentStep.type === 'contact' ? (
@@ -1786,7 +1795,7 @@ export function PartnerWizard({
             data-testid="wizard-submit-button"
           >
             {sending ? <Txt k="nav.sending" /> : (
-              <Editable target={entityTarget('package', recommendedPackageId, 'ctaLabel')} value={recommendation.cta} title="Paket: Button-Text" />
+              <Editable target={entityTarget('package', recommendedPackageId, 'ctaLabel')} value={recommendation.cta} title="Paket: Button-Text" pencil />
             )}
           </button>
         ) : (
@@ -1796,7 +1805,7 @@ export function PartnerWizard({
             disabled={!canGoNext}
             data-testid="wizard-next-button"
           >
-            <Txt k="nav.next" />
+            <Txt k="nav.next" pencil />
           </button>
         )}
       </div>

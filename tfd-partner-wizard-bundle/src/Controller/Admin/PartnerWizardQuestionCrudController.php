@@ -70,6 +70,7 @@ final class PartnerWizardQuestionCrudController extends AbstractCrudController
             'Generisch (eigene Optionen)' => 'generic',
             'Fahrzeugarten (aus Client-Einstellungen)' => 'vehicleType',
             'Tool-Hersteller (aus Client-Einstellungen)' => 'toolManufacturer',
+            'Leistungen (aktive Leistungen aus Client-Einstellungen)' => 'service',
             'Volumen (mit Zahlen-Wert je Option)' => 'volume',
         ])->setHelp('Nur relevant für Fragen in einem "Fragen"-Schritt.');
         yield BooleanField::new('multiSelect', 'Mehrfachauswahl')

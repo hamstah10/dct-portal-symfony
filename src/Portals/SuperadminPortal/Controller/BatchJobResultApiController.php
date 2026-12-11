@@ -6,6 +6,7 @@ namespace App\Portals\SuperadminPortal\Controller;
 
 use App\Entity\BrandAssistantBatchJobItem;
 use App\Entity\VehicleEngine;
+use App\Service\EngineAnalysisStore;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -18,6 +19,7 @@ final class BatchJobResultApiController extends AbstractController
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
+        private readonly EngineAnalysisStore $analysisStore,
     ) {
     }
 
@@ -36,27 +38,13 @@ final class BatchJobResultApiController extends AbstractController
 
         $template = $payload['template'] ?? '';
         $result = $payload['result'] ?? '';
-        $jobItemId = $payload['jobItemId'] ?? null;
+        $jobItemId = is_int($payload['jobItemId'] ?? null) || is_string($payload['jobItemId'] ?? null) ? $payload['jobItemId'] : null;
 
         if (!$template || !$result) {
             throw new BadRequestHttpException('Template and result are required');
         }
 
-        $analysisData = $engine->getAiAnalysisData() ?? [];
-
-        if (!isset($analysisData['analyses'])) {
-            $analysisData['analyses'] = [];
-        }
-
-        $analysisData['analyses'][] = [
-            'template' => $template,
-            'result' => $result,
-            'jobItemId' => $jobItemId,
-            'savedAt' => (new \DateTimeImmutable())->format('c'),
-        ];
-
-        $engine->setAiAnalysisData($analysisData);
-        $this->entityManager->flush();
+        $analysisData = $this->analysisStore->save($engine, (string) $template, (string) $result, $jobItemId);
 
         return $this->json(['success' => true, 'data' => $analysisData]);
     }

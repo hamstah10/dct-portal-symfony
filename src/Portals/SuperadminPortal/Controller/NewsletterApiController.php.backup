@@ -1,0 +1,251 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Portals\SuperadminPortal\Controller;
+
+use App\Brand\Common\Context\SystemType;
+use App\Brand\Common\Portal\PortalRuntimeResolver;
+use App\Entity\ListmonkConnection;
+use App\Entity\Portal;
+use App\Repository\ListmonkConnectionRepository;
+use App\Service\Listmonk\ListmonkApiException;
+use App\Service\Listmonk\ListmonkService;
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Newsletter (Listmonk) im Superadmin unter Kontakt: Kampagnen und Vorlagen aller Firmen mit
+ * Listmonk-Verbindung (EasyAdmin → Einstellungen → Listmonk). Ohne Firmenfilter werden die
+ * Instanzen aller aktiven Verbindungen abgefragt und zusammengeführt; Fehler je Firma stehen in "errors".
+ */
+final class NewsletterApiController extends AbstractController
+{
+    private const CAMPAIGN_STATUSES = ['draft', 'scheduled', 'running', 'paused', 'cancelled', 'finished'];
+    private const PER_PAGE = 25;
+
+    public function __construct(
+        private readonly ListmonkService $listmonk,
+        private readonly ListmonkConnectionRepository $connectionRepository,
+        private readonly PortalRuntimeResolver $portalRuntimeResolver,
+    ) {
+    }
+
+    #[Route('/operations-api/newsletter/connections', name: 'superadmin_portal_newsletter_connections', methods: ['GET'])]
+    public function connections(Request $request): JsonResponse
+    {
+        $this->assertOperationsRequest($request);
+
+        return $this->json(['data' => array_map(static fn (ListmonkConnection $connection): array => [
+            'id' => $connection->getId(),
+            'company_id' => $connection->getFirma()?->getId(),
+            'company_name' => $connection->getFirma()?->getName(),
+            'base_url' => $connection->getApiBase(),
+        ], $this->activeConnections())]);
+    }
+
+    #[Route('/operations-api/newsletter/campaigns', name: 'superadmin_portal_newsletter_campaigns', methods: ['GET'])]
+    public function campaigns(Request $request): JsonResponse
+    {
+        $this->assertOperationsRequest($request);
+        $status = (string) $request->query->get('status', '');
+        $status = in_array($status, self::CAMPAIGN_STATUSES, true) ? $status : null;
+        $search = trim((string) $request->query->get('q', ''));
+        $page = max(1, $request->query->getInt('page', 1));
+
+        $items = [];
+        $totals = [];
+        $errors = [];
+        foreach ($this->connectionsFor($request) as $connection) {
+            try {
+                $data = $this->listmonk->forConnection($connection)->campaigns(self::PER_PAGE, $page, $status, $search);
+            } catch (ListmonkApiException $exception) {
+                $errors[] = $this->error($connection, $exception);
+                continue;
+            }
+
+            $totals[(int) $connection->getFirma()?->getId()] = (int) ($data['total'] ?? 0);
+            foreach (array_filter($data['results'] ?? [], 'is_array') as $campaign) {
+                $items[] = $this->serializeCampaign($connection, $campaign);
+            }
+        }
+
+        usort($items, static fn (array $a, array $b): int => strcmp($b['created_at'], $a['created_at']));
+
+        return $this->json(['data' => [
+            'items' => $items,
+            'totals' => (object) $totals,
+            'total' => array_sum($totals),
+            'page' => $page,
+            'per_page' => self::PER_PAGE,
+            // Mehr Seiten, solange irgendeine Firma noch weitere Kampagnen hat.
+            'has_more' => [] !== array_filter($totals, static fn (int $total): bool => $total > $page * self::PER_PAGE),
+            'errors' => $errors,
+        ]]);
+    }
+
+    #[Route('/operations-api/newsletter/campaigns/{connectionId}/{id}/preview', name: 'superadmin_portal_newsletter_campaign_preview', requirements: ['connectionId' => '\d+', 'id' => '\d+'], methods: ['GET'])]
+    public function campaignPreview(Request $request, int $connectionId, int $id): JsonResponse
+    {
+        $this->assertOperationsRequest($request);
+        $connection = $this->findConnection($connectionId);
+
+        try {
+            return $this->json(['data' => ['html' => $this->listmonk->forConnection($connection)->campaignPreview($id)]]);
+        } catch (ListmonkApiException $exception) {
+            return $this->json($this->error($connection, $exception), 502);
+        }
+    }
+
+    #[Route('/operations-api/newsletter/templates', name: 'superadmin_portal_newsletter_templates', methods: ['GET'])]
+    public function templates(Request $request): JsonResponse
+    {
+        $this->assertOperationsRequest($request);
+        $items = [];
+        $errors = [];
+        foreach ($this->connectionsFor($request) as $connection) {
+            try {
+                $templates = $this->listmonk->forConnection($connection)->templates();
+            } catch (ListmonkApiException $exception) {
+                $errors[] = $this->error($connection, $exception);
+                continue;
+            }
+
+            foreach ($templates as $template) {
+                $items[] = [
+                    'id' => (int) ($template['id'] ?? 0),
+                    'connection_id' => $connection->getId(),
+                    'company_id' => $connection->getFirma()?->getId(),
+                    'company_name' => $connection->getFirma()?->getName(),
+                    'name' => (string) ($template['name'] ?? ''),
+                    'type' => (string) ($template['type'] ?? ''),
+                    'subject' => (string) ($template['subject'] ?? ''),
+                    'is_default' => (bool) ($template['is_default'] ?? false),
+                    'created_at' => (string) ($template['created_at'] ?? ''),
+                    'updated_at' => (string) ($template['updated_at'] ?? ''),
+                ];
+            }
+        }
+
+        return $this->json(['data' => ['items' => $items, 'errors' => $errors]]);
+    }
+
+    #[Route('/operations-api/newsletter/templates/{connectionId}/{id}/preview', name: 'superadmin_portal_newsletter_template_preview', requirements: ['connectionId' => '\d+', 'id' => '\d+'], methods: ['GET'])]
+    public function templatePreview(Request $request, int $connectionId, int $id): JsonResponse
+    {
+        $this->assertOperationsRequest($request);
+        $connection = $this->findConnection($connectionId);
+
+        try {
+            return $this->json(['data' => ['html' => $this->listmonk->forConnection($connection)->templatePreview($id)]]);
+        } catch (ListmonkApiException $exception) {
+            return $this->json($this->error($connection, $exception), 502);
+        }
+    }
+
+    /** Wie OperationsDataController: nur im Superadmin-System oder im Superadmin-Portal. */
+    private function assertOperationsRequest(Request $request): void
+    {
+        if (SystemType::SUPERADMIN === (string) $request->attributes->get('_brand_system_type', '')) {
+            return;
+        }
+
+        $portal = $this->portalRuntimeResolver->requirePortalSystem($request);
+        if (Portal::TYPE_SUPERADMIN_PORTAL !== $portal->getPortalType()) {
+            throw new NotFoundHttpException('Superadmin operations API not available for this portal.');
+        }
+    }
+
+    /**
+     * @return list<ListmonkConnection>
+     */
+    private function activeConnections(): array
+    {
+        return array_values(array_filter(
+            $this->connectionRepository->findAllWithFirma(),
+            static fn (ListmonkConnection $connection): bool => $connection->isActive() && $connection->isConfigured(),
+        ));
+    }
+
+    /**
+     * Alle aktiven Verbindungen oder nur die der Firma aus ?company=.
+     *
+     * @return list<ListmonkConnection>
+     */
+    private function connectionsFor(Request $request): array
+    {
+        $companyId = $request->query->getInt('company');
+        $connections = $this->activeConnections();
+
+        if ($companyId > 0) {
+            return array_values(array_filter($connections, static fn (ListmonkConnection $connection): bool => $connection->getFirma()?->getId() === $companyId));
+        }
+
+        // Firmen können dieselbe Listmonk-Instanz teilen; sonst erscheinen Kampagnen und Vorlagen je Firma doppelt.
+        $seen = [];
+        return array_values(array_filter($connections, static function (ListmonkConnection $connection) use (&$seen): bool {
+            $key = $connection->getApiBase().'|'.$connection->getApiUser();
+            if (isset($seen[$key])) {
+                return false;
+            }
+            $seen[$key] = true;
+
+            return true;
+        }));
+    }
+
+    private function findConnection(int $id): ListmonkConnection
+    {
+        foreach ($this->activeConnections() as $connection) {
+            if ($connection->getId() === $id) {
+                return $connection;
+            }
+        }
+
+        throw new NotFoundHttpException('Listmonk-Verbindung nicht gefunden.');
+    }
+
+    /**
+     * @param array<string, mixed> $campaign
+     *
+     * @return array<string, mixed>
+     */
+    private function serializeCampaign(ListmonkConnection $connection, array $campaign): array
+    {
+        return [
+            'id' => (int) ($campaign['id'] ?? 0),
+            'connection_id' => $connection->getId(),
+            'company_id' => $connection->getFirma()?->getId(),
+            'company_name' => $connection->getFirma()?->getName(),
+            'name' => (string) ($campaign['name'] ?? ''),
+            'subject' => (string) ($campaign['subject'] ?? ''),
+            'status' => (string) ($campaign['status'] ?? ''),
+            'type' => (string) ($campaign['type'] ?? ''),
+            'sent' => (int) ($campaign['sent'] ?? 0),
+            'to_send' => (int) ($campaign['to_send'] ?? 0),
+            'views' => isset($campaign['views']) ? (int) $campaign['views'] : null,
+            'clicks' => isset($campaign['clicks']) ? (int) $campaign['clicks'] : null,
+            'bounces' => isset($campaign['bounces']) ? (int) $campaign['bounces'] : null,
+            'lists' => array_values(array_map(static fn (array $list): string => (string) ($list['name'] ?? ''), array_filter($campaign['lists'] ?? [], 'is_array'))),
+            'template_id' => isset($campaign['template_id']) ? (int) $campaign['template_id'] : null,
+            'created_at' => (string) ($campaign['created_at'] ?? ''),
+            'send_at' => isset($campaign['send_at']) ? (string) $campaign['send_at'] : null,
+            'started_at' => isset($campaign['started_at']) ? (string) $campaign['started_at'] : null,
+        ];
+    }
+
+    /**
+     * @return array{company_id: int|null, company_name: string|null, message: string}
+     */
+    private function error(ListmonkConnection $connection, ListmonkApiException $exception): array
+    {
+        return [
+            'company_id' => $connection->getFirma()?->getId(),
+            'company_name' => $connection->getFirma()?->getName(),
+            'message' => $exception->getMessage(),
+        ];
+    }
+}

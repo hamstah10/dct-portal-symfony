@@ -21,7 +21,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 final class ScraperSearchController extends AbstractController
 {
     private const INDEX = 'scraper_engines';
-    private const PROVIDERS = ['olsx', 'dyno', 'truck_chiptuningfiles', 'td'];
+    private const PROVIDERS = ['olsx', 'dyno', 'truck_chiptuningfiles', 'td', 'sedox'];
     private const PER_PAGE = 20;
     private const MIN_QUERY_LENGTH = 2;
 

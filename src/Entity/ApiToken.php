@@ -48,6 +48,12 @@ class ApiToken
     #[ORM\Column]
     private ?\DateTimeImmutable $createdAt = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $lastUsedAt = null;
+
+    #[ORM\Column(length: 45, nullable: true)]
+    private ?string $lastUsedIp = null;
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();
@@ -191,6 +197,30 @@ class ApiToken
     public function setCreatedAt(\DateTimeImmutable $createdAt): static
     {
         $this->createdAt = $createdAt;
+
+        return $this;
+    }
+
+    public function getLastUsedAt(): ?\DateTimeImmutable
+    {
+        return $this->lastUsedAt;
+    }
+
+    public function setLastUsedAt(?\DateTimeImmutable $lastUsedAt): static
+    {
+        $this->lastUsedAt = $lastUsedAt;
+
+        return $this;
+    }
+
+    public function getLastUsedIp(): ?string
+    {
+        return $this->lastUsedIp;
+    }
+
+    public function setLastUsedIp(?string $lastUsedIp): static
+    {
+        $this->lastUsedIp = $lastUsedIp;
 
         return $this;
     }

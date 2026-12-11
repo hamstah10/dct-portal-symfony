@@ -14,6 +14,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Doctrine\DBAL\Connection;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 final class VehicleApiProxyController extends AbstractController
@@ -23,6 +24,7 @@ final class VehicleApiProxyController extends AbstractController
         private readonly HttpClientInterface $httpClient,
         private readonly VehicleBrandRepository $vehicleBrandRepository,
         private readonly VehiclePayloadMapper $vehiclePayloadMapper,
+        private readonly Connection $connection,
     ) {
     }
 
@@ -158,6 +160,22 @@ final class VehicleApiProxyController extends AbstractController
     public function saveToolEntry(Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
     {
         return $this->proxyAdminSave('/admin/tool-entries/save', $request, $portalRuntimeResolver);
+    }
+
+    #[Route('/vehicle-api/admin/ecus/{id}/tool-entries', name: 'superadmin_portal_vehicle_api_ecu_tool_entries', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function ecuToolEntries(int $id, Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
+    {
+        $portal = $portalRuntimeResolver->requirePortalSystem($request);
+
+        return $this->vehicleApiProxy->proxy('/admin/ecus/' . $id . '/tool-entries', [], null, $portal, true);
+    }
+
+    #[Route('/vehicle-api/admin/ecu-tool-entries/{id}', name: 'superadmin_portal_vehicle_api_ecu_tool_entry_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    public function deleteEcuToolEntry(int $id, Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
+    {
+        $portal = $portalRuntimeResolver->requirePortalSystem($request);
+
+        return $this->vehicleApiProxy->proxyDelete('/admin/ecu-tool-entries/' . $id, null, $portal, true);
     }
 
     #[Route('/vehicle-api/admin/stages/{id}/inactive', name: 'superadmin_portal_vehicle_api_admin_stages_inactive', requirements: ['id' => '\d+'], methods: ['POST'])]
@@ -317,7 +335,7 @@ final class VehicleApiProxyController extends AbstractController
         return $this->proxyAdminSave('/admin/' . $entity . '/' . $id . '/merge', $request, $portalRuntimeResolver);
     }
 
-    #[Route('/vehicle-api/master/{resource}', name: 'superadmin_portal_vehicle_api_master_list', requirements: ['resource' => 'tool-manufacturers|tool-methodes|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['GET'])]
+    #[Route('/vehicle-api/master/{resource}', name: 'superadmin_portal_vehicle_api_master_list', requirements: ['resource' => 'tool-manufacturers|tool-methodes|tools|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['GET'])]
     public function masterList(string $resource, Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
     {
         $portal = $portalRuntimeResolver->requirePortalSystem($request);
@@ -325,13 +343,13 @@ final class VehicleApiProxyController extends AbstractController
         return $this->vehicleApiProxy->proxy('/admin/master/' . $resource, [], null, $portal, true);
     }
 
-    #[Route('/vehicle-api/admin/master/{resource}/save', name: 'superadmin_portal_vehicle_api_master_save', requirements: ['resource' => 'tool-manufacturers|tool-methodes|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['POST'])]
+    #[Route('/vehicle-api/admin/master/{resource}/save', name: 'superadmin_portal_vehicle_api_master_save', requirements: ['resource' => 'tool-manufacturers|tool-methodes|tools|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options'], methods: ['POST'])]
     public function masterSave(string $resource, Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
     {
         return $this->proxyAdminSave('/admin/master/' . $resource . '/save', $request, $portalRuntimeResolver);
     }
 
-    #[Route('/vehicle-api/admin/master/{resource}/{id}', name: 'superadmin_portal_vehicle_api_master_delete', requirements: ['resource' => 'tool-manufacturers|tool-methodes|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options', 'id' => '\d+'], methods: ['DELETE'])]
+    #[Route('/vehicle-api/admin/master/{resource}/{id}', name: 'superadmin_portal_vehicle_api_master_delete', requirements: ['resource' => 'tool-manufacturers|tool-methodes|tools|gearbox-dtc-codes|gearbox-stage-infos|gearbox-stage-options', 'id' => '\d+'], methods: ['DELETE'])]
     public function masterDelete(string $resource, int $id, Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
     {
         $portal = $portalRuntimeResolver->requirePortalSystem($request);
@@ -347,6 +365,123 @@ final class VehicleApiProxyController extends AbstractController
         return $this->vehicleApiProxy->proxyDelete('/admin/' . $entity . '/' . $id, null, $portal, true);
     }
 
+    /**
+     * Zerlegt die Suchanfrage in Freitext und Operatoren (ps>600, marke:BMW, kraftstoff:Diesel, +Pflichtwort, -Ausschluss).
+     * Nicht im Index vorhandene Felder (ecu:, year) werden ignoriert und als Warnung gemeldet.
+     *
+     * @return array{text: string, filters: list<string>, brand: ?string, fuel: ?string, ecu: ?string, motor: ?string, warnings: list<string>}
+     */
+    private function parseSearchOperators(string $query): array
+    {
+        $words = [];
+        $filters = [];
+        $brand = null;
+        $fuel = null;
+        $ecu = null;
+        $motor = null;
+        $warnings = [];
+
+        foreach (preg_split('/\s+/', trim($query), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $token) {
+            if (preg_match('/^(?:ps|hp)(>=|<=|>|<|=)(\d{1,5})$/i', $token, $m)) {
+                $filters[] = 'horsepower ' . ($m[1] === '=' ? '=' : $m[1]) . ' ' . (int) $m[2];
+            } elseif (preg_match('/^(?:ps|hp):(\d{1,5})-(\d{1,5})$/i', $token, $m)) {
+                $filters[] = 'horsepower >= ' . min((int) $m[1], (int) $m[2]);
+                $filters[] = 'horsepower <= ' . max((int) $m[1], (int) $m[2]);
+            } elseif (preg_match('/^(?:marke|brand):(.+)$/iu', $token, $m)) {
+                $brand = trim($m[1], '"');
+            } elseif (preg_match('/^(?:kraftstoff|fuel):(.+)$/iu', $token, $m)) {
+                $fuel = trim($m[1], '"');
+            } elseif (preg_match('/^(?:motor|motorcode):(.+)$/iu', $token, $m)) {
+                $motor = trim($m[1], '"');
+            } elseif (preg_match('/^ecu:(.+)$/iu', $token, $m)) {
+                $ecu = trim($m[1], '"');
+            } elseif (preg_match('/^(?:year|baujahr)(>=|<=|>|<|=|:)(\d{4})$/iu', $token, $m)) {
+                $filters[] = 'yearFrom ' . ($m[1] === ':' ? '=' : $m[1]) . ' ' . (int) $m[2];
+            } elseif (preg_match('/^(?:year|baujahr)(?::|>=|<=|>|<|=)/iu', $token)) {
+                $warnings[] = 'Baujahr bitte als vierstellige Zahl angeben, z. B. year>=2019.';
+            } elseif (preg_match('/^\+(.+)$/u', $token, $m)) {
+                $words[] = '"' . str_replace('"', '', $m[1]) . '"';
+            } elseif (preg_match('/^-(.+)$/u', $token, $m)) {
+                $words[] = '-' . str_replace('"', '', $m[1]);
+            } else {
+                $words[] = $token;
+            }
+        }
+
+        return [
+            'text' => implode(' ', $words),
+            'filters' => $filters,
+            'brand' => $brand,
+            'fuel' => $fuel,
+            'ecu' => $ecu,
+            'motor' => $motor,
+            'warnings' => $warnings,
+        ];
+    }
+
+    /**
+     * Meilisearch kennt kein "enthält" für Filter: passende ECU-Namen / Motorcodes werden daher
+     * vorab in der Datenbank gesucht (Teilstring, ohne Groß-/Kleinschreibung) und als IN-Liste gefiltert.
+     *
+     * @return list<string> kleingeschriebene, vorhandene Werte
+     */
+    private function lookupLowercaseValues(string $table, string $column, string $needle, int $limit): array
+    {
+        $like = '%' . addcslashes(mb_strtolower($needle), '%_\\') . '%';
+        $rows = $this->connection->fetchFirstColumn(
+            sprintf('SELECT DISTINCT LOWER(%1$s) FROM %2$s WHERE %1$s LIKE ? AND %1$s <> \'\' LIMIT %3$d', $column, $table, $limit),
+            [$like]
+        );
+
+        return array_values(array_map('strval', $rows));
+    }
+
+    /**
+     * @param list<string> $values
+     */
+    private function inFilter(string $attribute, array $values): string
+    {
+        return $attribute . ' IN [' . implode(', ', array_map(static fn (string $v): string => '"' . str_replace(['\\', '"'], ['\\\\', '\\"'], $v) . '"', $values)) . ']';
+    }
+
+    /**
+     * Meilisearch-Filter sind case-sensitiv: "bmw" wird auf den vorhandenen Wert "BMW" abgebildet.
+     */
+    private function resolveFacetValue(string $meiliHost, string $meiliKey, string $attribute, string $value): string
+    {
+        foreach (['prod_vehicle_engines', 'dctportal_prod_vehicle_engines'] as $indexName) {
+            try {
+                $response = $this->httpClient->request('POST', $meiliHost . '/indexes/' . $indexName . '/search', [
+                    'headers' => ['Authorization' => 'Bearer ' . $meiliKey, 'Content-Type' => 'application/json'],
+                    'json' => ['q' => '', 'limit' => 0, 'facets' => [$attribute], 'filter' => 'active = true'],
+                    'timeout' => 5,
+                ]);
+                $decoded = json_decode($response->getContent(false), true);
+            } catch (\Throwable) {
+                continue;
+            }
+            if (!is_array($decoded) || !isset($decoded['facetDistribution'][$attribute])) {
+                continue;
+            }
+
+            $needle = mb_strtolower($value);
+            $partial = null;
+            foreach (array_keys($decoded['facetDistribution'][$attribute]) as $candidate) {
+                $lower = mb_strtolower((string) $candidate);
+                if ($lower === $needle) {
+                    return (string) $candidate;
+                }
+                if ($partial === null && str_contains($lower, $needle)) {
+                    $partial = (string) $candidate;
+                }
+            }
+
+            return $partial ?? $value;
+        }
+
+        return $value;
+    }
+
     #[Route('/vehicle-api/search', name: 'superadmin_portal_vehicle_api_search', methods: ['GET'])]
     public function search(Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
     {
@@ -354,7 +489,10 @@ final class VehicleApiProxyController extends AbstractController
         $q = trim((string) $request->query->get('q', ''));
         $limit = max(1, min(100, (int) $request->query->get('limit', 30)));
 
-        if ($q === '') {
+        $parsed = $this->parseSearchOperators($q);
+        $q = $parsed['text'];
+
+        if ($parsed['text'] === '' && $parsed['filters'] === [] && $parsed['brand'] === null && $parsed['fuel'] === null && $parsed['ecu'] === null && $parsed['motor'] === null) {
             return $this->json([
                 'items' => [],
                 'facets' => [],
@@ -371,15 +509,42 @@ final class VehicleApiProxyController extends AbstractController
         }
 
         $filter = ['active = true'];
-        foreach (['fuel' => 'fuel', 'brand' => 'brandName'] as $queryKey => $attribute) {
+        foreach ($parsed['filters'] as $expression) {
+            $filter[] = $expression;
+        }
+        if (is_string($parsed['ecu'])) {
+            $ecuMatches = $this->lookupLowercaseValues('tx_chiptuningdatabase_domain_model_ecu', 'name', $parsed['ecu'], 80);
+            $filter[] = [] !== $ecuMatches ? $this->inFilter('ecuNamesLower', $ecuMatches) : 'ecuNamesLower = "__keine_treffer__"';
+            if ([] === $ecuMatches) {
+                $parsed['warnings'][] = sprintf('Keine ECU mit "%s" gefunden.', $parsed['ecu']);
+            }
+        }
+        if (is_string($parsed['motor'])) {
+            $codeMatches = $this->lookupLowercaseValues('tx_chiptuningdatabase_vehicleengine', 'engine_code', $parsed['motor'], 150);
+            if ([] !== $codeMatches) {
+                $filter[] = $this->inFilter('engineCodeLower', $codeMatches);
+            } else {
+                // Kein Motorcode gefunden: als normalen Suchbegriff (Motorname) verwenden
+                $q = trim($q . ' ' . $parsed['motor']);
+            }
+        }
+        foreach (['fuel' => 'fuel', 'brand' => 'brandName'] as $operatorKey => $attribute) {
+            if (is_string($parsed[$operatorKey])) {
+                $resolved = $this->resolveFacetValue($meiliHost, $meiliKey, $attribute, $parsed[$operatorKey]);
+                $filter[] = $attribute . ' = "' . str_replace('"', '\\"', $resolved) . '"';
+            }
+        }
+        foreach (['type' => 'vehicleTypeName', 'fuel' => 'fuel', 'brand' => 'brandName'] as $queryKey => $attribute) {
             $value = trim((string) $request->query->get($queryKey, ''));
             if ($value !== '') {
                 $filter[] = $attribute . ' = "' . str_replace('"', '\"', $value) . '"';
             }
         }
 
-        $horsepowerMin = $request->query->get('horsepowerMin');
-        $horsepowerMax = $request->query->get('horsepowerMax');
+        // Ein PS-Operator in der Suchzeile (ps>600) hat Vorrang vor den Schiebereglern.
+        $hasHorsepowerOperator = [] !== array_filter($parsed['filters'], static fn (string $f): bool => str_starts_with($f, 'horsepower'));
+        $horsepowerMin = $hasHorsepowerOperator ? null : $request->query->get('horsepowerMin');
+        $horsepowerMax = $hasHorsepowerOperator ? null : $request->query->get('horsepowerMax');
         if (is_numeric($horsepowerMin)) {
             $filter[] = 'horsepower >= ' . (int) $horsepowerMin;
         }
@@ -405,6 +570,10 @@ final class VehicleApiProxyController extends AbstractController
                 'vehicleTypeName',
                 'dataPoolKey',
                 'performanceBrandName',
+                'engineCode',
+                'ecuNames',
+                'ecuManufacturerNames',
+                'yearFrom',
             ],
         ];
 
@@ -482,15 +651,15 @@ final class VehicleApiProxyController extends AbstractController
                     'series' => (string) ($hit['seriesName'] ?? ''),
                     'model' => (string) ($hit['modelName'] ?? ''),
                     'engine' => (string) ($hit['name'] ?? ''),
-                    'engineCode' => null,
+                    'engineCode' => ($hit['engineCode'] ?? '') !== '' ? (string) $hit['engineCode'] : null,
                     'fuel' => (string) ($hit['fuel'] ?? ''),
                     'horsepower' => $horsepower,
                     'kilowatts' => $horsepower !== null ? (int) round($horsepower / 1.36) : null,
                     'torque' => is_numeric($hit['torque'] ?? null) ? (int) $hit['torque'] : null,
-                    'yearFrom' => null,
+                    'yearFrom' => is_numeric($hit['yearFrom'] ?? null) ? (int) $hit['yearFrom'] : null,
                     'yearTo' => null,
-                    'ecu' => null,
-                    'ecuManufacturer' => null,
+                    'ecu' => is_array($hit['ecuNames'] ?? null) && [] !== $hit['ecuNames'] ? implode(', ', array_slice($hit['ecuNames'], 0, 3)) : null,
+                    'ecuManufacturer' => is_array($hit['ecuManufacturerNames'] ?? null) && [] !== $hit['ecuManufacturerNames'] ? implode(', ', array_slice($hit['ecuManufacturerNames'], 0, 2)) : null,
                     'protocol' => null,
                     'image' => $brandImage,
                     'brandImage' => $brandImage,
@@ -517,6 +686,7 @@ final class VehicleApiProxyController extends AbstractController
             'facetStats' => $data['facetStats'] ?? [],
             'processingTimeMs' => $data['processingTimeMs'] ?? 0,
             'estimatedTotalHits' => $data['estimatedTotalHits'] ?? count($hits),
+            'warnings' => $parsed['warnings'],
         ]);
     }
 

@@ -34,7 +34,7 @@ scrapy crawl products_spider
 Registrierte Spider anzeigen:
 ```bash
 scrapy list
-# olsx_brand_files_spider, olsx_brands_spider, olsx_spider, products_spider
+# olsx_brand_files_spider, olsx_brands_spider, olsx_spider, products_spider, sedox_catalogue, ...
 ```
 
 ### `run_spider.py` und `SCRAPER_NAME`
@@ -270,3 +270,29 @@ Spider erwartet beispielhaft:
   - Bilder: `.product-gallery img`
 
 Bitte Selektoren für deine Zielseite anpassen.
+
+## Sedox Performance (`sedox_catalogue`)
+
+Fahrzeugkatalog von https://sedox-performance.com/vehicle-catalogue. Die Seite bindet den Tuning-Configurator als iframe ein; der Spider nutzt dessen JSON-/AJAX-Endpunkte (Referer des iframes nötig, daher kein Browser).
+
+```bash
+# Markenliste je Typ (füllt die Marken-Auswahl im EasyAdmin)
+scrapy crawl sedox_catalogue -a type=car -a mode=brands:fetch
+
+# Eine Marke, nur ein Modell und eine Generation, max. 5 Motoren (zum Testen)
+scrapy crawl sedox_catalogue -a type=car -a brand=audi -a model=a3 -a generation=8y -a limit_engines=5
+
+# Alle Marken eines Typs
+scrapy crawl sedox_catalogue -a type=truck
+```
+
+- Typen: `car`, `truck`, `agricultural`, `moto`, `boat` (kein ATV/Jetski).
+- Filter (Komma-Listen, Name oder Slug, auch Anfang): `brand`, `model`, `generation`; Limits: `limit_brands`, `limit_engines`.
+- Ausgabe: `data/output/sedox_catalogue/<typ>/<marke>.json` (eine Datei je Marke, im selben Format wie die anderen Fahrzeug-Spider, importierbar über „Import Output“). Marken ohne Motoren schreiben keine Datei.
+- Start im EasyAdmin: Fahrzeugdatenbank → Scraper → Spider `sedox_catalogue`.
+
+### Dyno-Kurven und FlareSolverr
+
+- Der Spider baut je Stage `dyno_chart` (`original`/`optimized` mit `power`/`torque` als `[[rpm, Wert], ...]`) aus dem Drehzahl-/Prozent-Template von Sedox; der Importer speichert sie in `vehiclestage.dyno_chart`. Es sind berechnete Kurven (Template × Spitzenwert), keine Messwerte.
+- Cloudflare-Bypass (beim Sedox-Spider standardmaessig an, sobald `FLARESOLVERR_URL` gesetzt ist; `-a flaresolverr=0` schaltet ab, im EasyAdmin-Formular gibt es die Checkbox „Über FlareSolverr“): `FlareSolverrMiddleware` (`scraper_project/middlewares.py`) leitet GET-Requests ueber FlareSolverr, wenn `FLARESOLVERR_URL` in `.env` gesetzt ist und pro Lauf `-a flaresolverr=1` uebergeben wird (oder global `FLARESOLVERR_ENABLED=true`). FlareSolverr v3 sendet keine eigenen Header; FlareSolverr-Last mit `-s CONCURRENT_REQUESTS=2` klein halten.
+

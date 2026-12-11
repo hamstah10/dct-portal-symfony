@@ -1,0 +1,297 @@
+[
+  {
+    "id": 7667,
+    "slug": "acura",
+    "name": "Acura"
+  },
+  {
+    "id": 1026,
+    "slug": "alfa-romeo",
+    "name": "Alfa Romeo"
+  },
+  {
+    "id": 7647,
+    "slug": "alpina",
+    "name": "Alpina"
+  },
+  {
+    "id": 7668,
+    "slug": "alpine",
+    "name": "Alpine"
+  },
+  {
+    "id": 7376,
+    "slug": "aston-martin",
+    "name": "Aston Martin"
+  },
+  {
+    "id": 1088,
+    "slug": "audi",
+    "name": "Audi"
+  },
+  {
+    "id": 7364,
+    "slug": "bentley",
+    "name": "Bentley"
+  },
+  {
+    "id": 1262,
+    "slug": "bmw",
+    "name": "BMW"
+  },
+  {
+    "id": 7645,
+    "slug": "bugatti",
+    "name": "Bugatti"
+  },
+  {
+    "id": 7654,
+    "slug": "buick",
+    "name": "Buick"
+  },
+  {
+    "id": 1451,
+    "slug": "cadillac",
+    "name": "Cadillac"
+  },
+  {
+    "id": 1458,
+    "slug": "chevrolet",
+    "name": "Chevrolet"
+  },
+  {
+    "id": 1468,
+    "slug": "chrysler",
+    "name": "Chrysler"
+  },
+  {
+    "id": 1489,
+    "slug": "citroen",
+    "name": "Citroën"
+  },
+  {
+    "id": 7671,
+    "slug": "cupra",
+    "name": "Cupra"
+  },
+  {
+    "id": 1584,
+    "slug": "dacia",
+    "name": "Dacia"
+  },
+  {
+    "id": 1588,
+    "slug": "dodge",
+    "name": "Dodge"
+  },
+  {
+    "id": 1601,
+    "slug": "ferrari",
+    "name": "Ferrari"
+  },
+  {
+    "id": 1623,
+    "slug": "fiat",
+    "name": "Fiat"
+  },
+  {
+    "id": 1717,
+    "slug": "ford",
+    "name": "Ford"
+  },
+  {
+    "id": 1805,
+    "slug": "honda",
+    "name": "Honda"
+  },
+  {
+    "id": 1816,
+    "slug": "hyundai",
+    "name": "Hyundai"
+  },
+  {
+    "id": 7643,
+    "slug": "infiniti",
+    "name": "Infiniti"
+  },
+  {
+    "id": 1863,
+    "slug": "isuzu",
+    "name": "Isuzu"
+  },
+  {
+    "id": 7660,
+    "slug": "iveco-lcv",
+    "name": "Iveco LCV"
+  },
+  {
+    "id": 1869,
+    "slug": "jaguar",
+    "name": "Jaguar"
+  },
+  {
+    "id": 1878,
+    "slug": "jeep",
+    "name": "Jeep"
+  },
+  {
+    "id": 1895,
+    "slug": "kia",
+    "name": "Kia"
+  },
+  {
+    "id": 7646,
+    "slug": "ktm",
+    "name": "KTM"
+  },
+  {
+    "id": 7642,
+    "slug": "lamborghini",
+    "name": "Lamborghini"
+  },
+  {
+    "id": 1931,
+    "slug": "lancia",
+    "name": "Lancia"
+  },
+  {
+    "id": 1976,
+    "slug": "land-rover",
+    "name": "Land Rover"
+  },
+  {
+    "id": 7644,
+    "slug": "lexus",
+    "name": "Lexus"
+  },
+  {
+    "id": 7670,
+    "slug": "lincoln",
+    "name": "Lincoln"
+  },
+  {
+    "id": 7680,
+    "slug": "lotus",
+    "name": "Lotus"
+  },
+  {
+    "id": 7674,
+    "slug": "mahindra",
+    "name": "Mahindra"
+  },
+  {
+    "id": 7655,
+    "slug": "man-lcv",
+    "name": "MAN"
+  },
+  {
+    "id": 1998,
+    "slug": "maserati",
+    "name": "Maserati"
+  },
+  {
+    "id": 2013,
+    "slug": "mazda",
+    "name": "Mazda"
+  },
+  {
+    "id": 7652,
+    "slug": "mclaren",
+    "name": "McLaren"
+  },
+  {
+    "id": 2026,
+    "slug": "mercedes-benz",
+    "name": "Mercedes-Benz"
+  },
+  {
+    "id": 2217,
+    "slug": "mini",
+    "name": "Mini"
+  },
+  {
+    "id": 2234,
+    "slug": "mitsubishi",
+    "name": "Mitsubishi"
+  },
+  {
+    "id": 2263,
+    "slug": "nissan",
+    "name": "Nissan"
+  },
+  {
+    "id": 2322,
+    "slug": "opel",
+    "name": "Opel / Vauxhall"
+  },
+  {
+    "id": 2450,
+    "slug": "peugeot",
+    "name": "Peugeot"
+  },
+  {
+    "id": 2547,
+    "slug": "porsche",
+    "name": "Porsche"
+  },
+  {
+    "id": 2582,
+    "slug": "renault",
+    "name": "Renault"
+  },
+  {
+    "id": 2729,
+    "slug": "rover",
+    "name": "Rover"
+  },
+  {
+    "id": 2902,
+    "slug": "saab",
+    "name": "Saab"
+  },
+  {
+    "id": 2739,
+    "slug": "seat",
+    "name": "Seat"
+  },
+  {
+    "id": 2814,
+    "slug": "skoda",
+    "name": "Skoda"
+  },
+  {
+    "id": 2853,
+    "slug": "smart",
+    "name": "Smart"
+  },
+  {
+    "id": 2864,
+    "slug": "ssangyong",
+    "name": "SsangYong"
+  },
+  {
+    "id": 6788,
+    "slug": "subaru",
+    "name": "Subaru"
+  },
+  {
+    "id": 2878,
+    "slug": "suzuki",
+    "name": "Suzuki"
+  },
+  {
+    "id": 2944,
+    "slug": "toyota",
+    "name": "Toyota"
+  },
+  {
+    "id": 2997,
+    "slug": "volvo",
+    "name": "Volvo"
+  },
+  {
+    "id": 3087,
+    "slug": "volkswagen",
+    "name": "VW / Volkswagen"
+  }
+]

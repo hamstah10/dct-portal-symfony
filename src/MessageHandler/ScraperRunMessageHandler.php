@@ -36,7 +36,9 @@ final class ScraperRunMessageHandler
             $jobDir = sprintf('%s/data/jobs/%s_%s', $scraperDir, $message->getSpider(), $message->getType() ?: 'car');
         }
 
-        $command = ['scrapy', 'crawl', $message->getSpider()];
+        // Die Venv des Scrapers bevorzugen: nicht jeder Worker-Prozess hat sie im PATH.
+        $venvScrapy = $scraperDir . '/.venv/bin/scrapy';
+        $command = [is_executable($venvScrapy) ? $venvScrapy : 'scrapy', 'crawl', $message->getSpider()];
         if (null !== $jobDir) {
             $command[] = '-s';
             $command[] = 'JOBDIR=' . $jobDir;
@@ -67,7 +69,8 @@ final class ScraperRunMessageHandler
             // Exit code und stderr werden unten erfasst
         }
         $after = $this->findLatestOutputFile($scraperDir, $message->getSpider(), $message->getType(), $message->getArguments(), $beforeMtime);
-        if (null === $after && null !== $before && 'truck_chiptuningfiles' !== $message->getSpider()) {
+        $noFallbackSpiders = ['truck_chiptuningfiles', 'sedox_catalogue', 'tuning_datenbank', 'swiftec_modules_spider'];
+        if (null === $after && null !== $before && !in_array($message->getSpider(), $noFallbackSpiders, true)) {
             $after = $before;
         }
 
@@ -124,6 +127,25 @@ final class ScraperRunMessageHandler
             return null;
         }
 
+        // Der Markenlisten-Modus des Sedox-Spiders schreibt nach data/brands, es gibt keine Ausgabedatei zum Importieren.
+        if ('sedox_catalogue' === $spider && 'brands:fetch' === ($arguments['mode'] ?? null)) {
+            return null;
+        }
+
+        // Swiftec schreibt eine einzige Datei ins Scraper-Verzeichnis: die neueste dieses Laufs.
+        if ('swiftec_modules_spider' === $spider) {
+            $files = glob($scraperDir . '/swiftec_modules_*.json') ?: [];
+            if (null !== $newerThanMtime) {
+                $files = array_values(array_filter($files, static fn (string $file): bool => filemtime($file) > $newerThanMtime));
+            }
+            if ([] === $files) {
+                return null;
+            }
+            usort($files, static fn (string $a, string $b): int => filemtime($b) <=> filemtime($a));
+
+            return $this->createOutputFileMetadata($files[0]);
+        }
+
         if ('truck_chiptuningfiles' === $spider) {
             $brandSlug = $this->slug((string) ($arguments['brand'] ?? ''));
             if ('' === $brandSlug) {
@@ -168,6 +190,14 @@ final class ScraperRunMessageHandler
 
         if ([] === $files) {
             return null;
+        }
+
+        // Sedox und Tuning Datenbank schreiben je Marke eine Datei: nur Dateien dieses Laufs zaehlen, nie eine alte als Ergebnis ausgeben.
+        if (in_array($spider, ['sedox_catalogue', 'tuning_datenbank'], true) && null !== $newerThanMtime) {
+            $files = array_values(array_filter($files, static fn (string $file): bool => filemtime($file) > $newerThanMtime));
+            if ([] === $files) {
+                return null;
+            }
         }
 
         usort($files, static fn (string $a, string $b): int => filemtime($b) <=> filemtime($a));

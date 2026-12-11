@@ -61,6 +61,11 @@ final class VehicleDataContextResolver
 
     public function resolveContextForRequest(Request $request, ?ApiToken $apiToken = null): ?VehicleDataContext
     {
+        return $this->vehicleDataContextRepository->markUsed($this->doResolveContextForRequest($request, $apiToken));
+    }
+
+    private function doResolveContextForRequest(Request $request, ?ApiToken $apiToken): ?VehicleDataContext
+    {
         $requestedContext = trim((string) (
             $request->headers->get(self::HEADER_CONTEXT_KEY)
             ?? $request->query->get('contextKey', '')
@@ -89,7 +94,7 @@ final class VehicleDataContextResolver
      * Combines the visibility toggles of the resolved pool and (if present) the resolved
      * context. A feature is only visible if neither the pool nor the context disables it.
      *
-     * @return array{showPrices: bool, showHints: bool, showGearbox: bool, showDyno: bool, showEcoStage: bool, showOptionCategories: bool, allowVehicleEditing: bool}
+     * @return array{showPrices: bool, showHints: bool, showGearbox: bool, showDyno: bool, showEcoStage: bool, showOptionCategories: bool, showFormulaCheck: bool, showEngineStoredData: bool, showStageHardware: bool, allowVehicleEditing: bool}
      */
     public function resolveFeatureFlags(?VehicleDataPool $pool, ?VehicleDataContext $context): array
     {
@@ -105,6 +110,10 @@ final class VehicleDataContextResolver
             'showEcoStage' => (!$pool instanceof VehicleDataPool || $pool->isShowEcoStage())
                 && (!$context instanceof VehicleDataContext || $context->isShowEcoStage()),
             'showOptionCategories' => (!$context instanceof VehicleDataContext || $context->isShowOptionCategories()),
+            // Interne Inhalte: nur in Kontexten mit Nutzung "intern" und eingeschaltetem Schalter (Hardware zusaetzlich nur mit Kontext).
+            'showFormulaCheck' => !$context instanceof VehicleDataContext || ($context->isInternal() && $context->isShowFormulaCheck()),
+            'showEngineStoredData' => !$context instanceof VehicleDataContext || ($context->isInternal() && $context->isShowEngineStoredData()),
+            'showStageHardware' => $context instanceof VehicleDataContext && $context->isInternal() && $context->isShowStageHardware(),
             'allowVehicleEditing' => (!$context instanceof VehicleDataContext || $context->isAllowVehicleEditing()),
         ];
     }

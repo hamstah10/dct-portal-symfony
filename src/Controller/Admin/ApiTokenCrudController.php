@@ -40,7 +40,8 @@ final class ApiTokenCrudController extends AbstractCrudController
         return $crud
             ->setEntityLabelInSingular('API-Token')
             ->setEntityLabelInPlural('API-Tokens')
-            ->showEntityActionsInlined();
+            ->showEntityActionsInlined()
+            ->setDefaultSort(['lastUsedAt' => 'DESC']);
     }
 
     public function configureActions(Actions $actions): Actions
@@ -107,6 +108,11 @@ final class ApiTokenCrudController extends AbstractCrudController
             TextField::new('secretKey', 'Stripe Secret Key')
                 ->setRequired(false)
                 ->setHelp('Optional: Geheimer Stripe Key.'),
+            DateTimeField::new('lastUsedAt', 'Zuletzt benutzt')
+                ->hideOnForm()
+                ->setFormat('dd.MM.yyyy HH:mm:ss')
+                ->formatValue(fn (mixed $value, ?ApiToken $token): string => $this->renderLastUsed($token)),
+            TextField::new('lastUsedIp', 'Letzte IP')->onlyOnDetail(),
             DateTimeField::new('createdAt')->hideOnForm(),
             DateTimeField::new('gueltigBis', 'Gültig bis')
                 ->setRequired(false)
@@ -114,6 +120,25 @@ final class ApiTokenCrudController extends AbstractCrudController
             
             $apiTestResultField,
         ];
+    }
+
+    private function renderLastUsed(?ApiToken $token): string
+    {
+        $last = $token?->getLastUsedAt();
+        if (null === $last) {
+            return '<span class="text-muted">Noch nie benutzt</span>';
+        }
+
+        $seconds = max(0, time() - $last->getTimestamp());
+        $ago = match (true) {
+            $seconds < 90 => 'gerade eben',
+            $seconds < 3600 => sprintf('vor %d Min.', intdiv($seconds, 60)),
+            $seconds < 86400 => sprintf('vor %d Std.', intdiv($seconds, 3600)),
+            default => sprintf('vor %d Tagen', intdiv($seconds, 86400)),
+        };
+        $class = $seconds > 30 * 86400 ? 'text-danger' : ($seconds > 7 * 86400 ? 'text-warning' : 'text-success');
+
+        return sprintf('<span class="%s" title="%s">%s</span><br><small class="text-muted">%s</small>', $class, $last->format('d.m.Y H:i:s'), $ago, $last->format('d.m.Y H:i'));
     }
 
     public function persistEntity(EntityManagerInterface $entityManager, object $entityInstance): void

@@ -6,6 +6,8 @@ use App\Entity\VehicleType;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'tfd_partner_wizard_combination')]
@@ -29,8 +31,15 @@ class PartnerWizardCombination
     #[ORM\InverseJoinColumn(name: 'vehicle_type_id', referencedColumnName: 'uid', onDelete: 'CASCADE')]
     private Collection $vehicleCategories;
 
-    #[ORM\Column(type: 'json')]
-    private array $services = [];
+    /**
+     * @var Collection<int, PartnerWizardService>
+     */
+    #[ORM\ManyToMany(targetEntity: PartnerWizardService::class)]
+    #[ORM\JoinTable(name: 'tfd_partner_wizard_combination_service')]
+    #[ORM\JoinColumn(name: 'combination_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'service_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\OrderBy(['priority' => 'ASC', 'id' => 'ASC'])]
+    private Collection $services;
 
     #[ORM\ManyToMany(targetEntity: PartnerWizardTool::class)]
     #[ORM\JoinTable(name: 'tfd_partner_wizard_combination_tool')]
@@ -48,6 +57,7 @@ class PartnerWizardCombination
     {
         $this->tools = new ArrayCollection();
         $this->vehicleCategories = new ArrayCollection();
+        $this->services = new ArrayCollection();
     }
 
     public function __toString(): string
@@ -80,8 +90,61 @@ class PartnerWizardCombination
 
         return $this;
     }
-    public function getServices(): array { return $this->services; }
-    public function setServices(array $services): self { $this->services = $services; return $this; }
+    /**
+     * @return Collection<int, PartnerWizardService>
+     */
+    public function getServices(): Collection { return $this->services; }
+
+    public function addService(PartnerWizardService $service): self
+    {
+        if (!$this->services->contains($service)) {
+            $this->services->add($service);
+        }
+
+        return $this;
+    }
+
+    public function removeService(PartnerWizardService $service): self
+    {
+        $this->services->removeElement($service);
+
+        return $this;
+    }
+
+    /**
+     * Ersetzt alle Leistungen (z. B. Seed-Commands).
+     *
+     * @param iterable<PartnerWizardService> $services
+     */
+    public function setServices(iterable $services): self
+    {
+        foreach ($this->services->toArray() as $service) {
+            $this->removeService($service);
+        }
+        foreach ($services as $service) {
+            $this->addService($service);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Schlüssel der aktiven Leistungen (API, Empfehlung).
+     *
+     * @return string[]
+     */
+    public function getServiceKeys(): array
+    {
+        $keys = [];
+        foreach ($this->services as $service) {
+            if ($service->isActive()) {
+                $keys[] = $service->getServiceKey();
+            }
+        }
+
+        return $keys;
+    }
+
     public function getPriority(): int { return $this->priority; }
     public function setPriority(int $priority): self { $this->priority = $priority; return $this; }
     public function isActive(): bool { return $this->active; }
@@ -106,5 +169,19 @@ class PartnerWizardCombination
         $this->tools->removeElement($tool);
 
         return $this;
+    }
+
+    /**
+     * Leistungen sind optional, aber eine Kombination ohne Fahrzeugart und ohne Leistung
+     * würde von der Empfehlung nie berücksichtigt.
+     */
+    #[Assert\Callback]
+    public function validateHasCriteria(ExecutionContextInterface $context): void
+    {
+        if ($this->vehicleCategories->isEmpty() && $this->services->isEmpty()) {
+            $context->buildViolation('Bitte mindestens eine Fahrzeugart oder eine Leistung auswählen.')
+                ->atPath('vehicleCategories')
+                ->addViolation();
+        }
     }
 }

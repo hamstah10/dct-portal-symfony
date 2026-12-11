@@ -96,6 +96,8 @@ final class PortalCrudController extends AbstractCrudController
             ChoiceField::new('enabledModules', 'Module')
                 ->setChoices(Portal::getModuleChoices())
                 ->allowMultipleChoices()
+                ->setRequired(false)
+                ->setHelp('Operations-Module steuern die Sichtbarkeit im Superadmin-Portal. Direkte URLs und APIs bleiben erreichbar. Unterseiten benötigen auch ihren übergeordneten Bereich.')
                 ->onlyOnForms(),
             ChoiceField::new('themePreset', 'Theme Auswahl')
                 ->setChoices(Portal::getThemePresetChoices())

@@ -69,10 +69,15 @@ class PartnerWizardClient
     #[ORM\InverseJoinColumn(name: 'shop_product_uid', referencedColumnName: 'uid', onDelete: 'CASCADE')]
     private Collection $recommendedProducts;
 
-    #[ORM\Column(type: 'json')]
-    private array $enabledServices = [
-        'stage1', 'stage2', 'eco', 'adblue', 'dpf', 'agr', 'vmax', 'pops', 'hardcut', 'dsg', 'diagnose', 'coding'
-    ];
+    /**
+     * @var Collection<int, PartnerWizardService>
+     */
+    #[ORM\ManyToMany(targetEntity: PartnerWizardService::class)]
+    #[ORM\JoinTable(name: 'tfd_partner_wizard_client_service')]
+    #[ORM\JoinColumn(name: 'client_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'service_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\OrderBy(['priority' => 'ASC', 'id' => 'ASC'])]
+    private Collection $enabledServices;
 
     #[ORM\Column(type: 'json')]
     private array $customLabels = [];
@@ -171,6 +176,7 @@ class PartnerWizardClient
         $this->enabledVehicleCategories = new ArrayCollection();
         $this->enabledCurrentTools = new ArrayCollection();
         $this->recommendedProducts = new ArrayCollection();
+        $this->enabledServices = new ArrayCollection();
     }
 
     public function __toString(): string
@@ -276,8 +282,61 @@ class PartnerWizardClient
 
         return $this;
     }
-    public function getEnabledServices(): array { return $this->enabledServices; }
-    public function setEnabledServices(array $enabledServices): self { $this->enabledServices = $enabledServices; return $this; }
+    /**
+     * @return Collection<int, PartnerWizardService>
+     */
+    public function getEnabledServices(): Collection { return $this->enabledServices; }
+
+    public function addEnabledService(PartnerWizardService $service): self
+    {
+        if (!$this->enabledServices->contains($service)) {
+            $this->enabledServices->add($service);
+        }
+
+        return $this;
+    }
+
+    public function removeEnabledService(PartnerWizardService $service): self
+    {
+        $this->enabledServices->removeElement($service);
+
+        return $this;
+    }
+
+    /**
+     * Ersetzt alle Leistungen (z. B. Seed-Commands).
+     *
+     * @param iterable<PartnerWizardService> $services
+     */
+    public function setEnabledServices(iterable $services): self
+    {
+        foreach ($this->enabledServices->toArray() as $service) {
+            $this->removeEnabledService($service);
+        }
+        foreach ($services as $service) {
+            $this->addEnabledService($service);
+        }
+
+        return $this;
+    }
+
+    /**
+     * Schlüssel der aktiven Leistungen (API, Empfehlung).
+     *
+     * @return string[]
+     */
+    public function getEnabledServiceKeys(): array
+    {
+        $keys = [];
+        foreach ($this->enabledServices as $service) {
+            if ($service->isActive()) {
+                $keys[] = $service->getServiceKey();
+            }
+        }
+
+        return $keys;
+    }
+
     public function getCustomLabels(): array { return $this->customLabels; }
     public function setCustomLabels(array $customLabels): self { $this->customLabels = $customLabels; return $this; }
     public function getPrivacyNotice(): string { return $this->privacyNotice; }

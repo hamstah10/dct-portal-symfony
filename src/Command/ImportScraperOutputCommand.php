@@ -7,6 +7,7 @@ namespace App\Command;
 use App\Entity\ScraperImportLog;
 use App\Entity\VehicleDataPool;
 use App\Entity\VehicleType;
+use App\EventSubscriber\MeilisearchFaultTolerantSubscriber;
 use App\Repository\VehicleDataPoolRepository;
 use App\Service\OlsxVehicleImporter;
 use App\Service\ScraperImportAnalyzer;
@@ -34,6 +35,7 @@ final class ImportScraperOutputCommand extends Command
         private readonly VehicleDataPoolRepository $poolRepository,
         private readonly OlsxVehicleImporter $importer,
         private readonly EntityManagerInterface $entityManager,
+        private readonly MeilisearchFaultTolerantSubscriber $searchIndexer,
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
     ) {
         parent::__construct();
@@ -145,6 +147,8 @@ final class ImportScraperOutputCommand extends Command
                     throw new \RuntimeException('Fahrzeugtyp konnte nicht bestimmt werden.');
                 }
 
+                // Meilisearch erst nach dem Speichern gesammelt indizieren statt je Entität mitten in der Transaktion.
+                $this->searchIndexer->suspend();
                 $stats = $this->importer->import(
                     $payload,
                     $poolRef,
@@ -152,6 +156,7 @@ final class ImportScraperOutputCommand extends Command
                     $this->importer->detectScraperSourceFromFile($filePath)
                 );
                 $this->entityManager->flush();
+                $this->searchIndexer->resume($this->entityManager);
 
                 $summaryJson = null;
                 try {
@@ -189,6 +194,9 @@ final class ImportScraperOutputCommand extends Command
                 $totals['updated'] += (int) ($stats['Updated'] ?? 0);
                 $totals['unchanged'] += (int) ($stats['Unchanged'] ?? 0);
             } catch (\Throwable $exception) {
+                // Merkliste verwerfen (nichts gespeichert) und Einzel-Indizierung wieder einschalten.
+                $this->searchIndexer->suspend();
+                $this->searchIndexer->resume($this->entityManager);
                 $this->entityManager->clear();
                 ++$totals['failed'];
                 $io->warning(sprintf('Fehler bei %s: %s', $fileName, $exception->getMessage()));

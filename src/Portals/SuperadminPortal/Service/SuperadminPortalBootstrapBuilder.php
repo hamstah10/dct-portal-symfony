@@ -17,12 +17,10 @@ final class SuperadminPortalBootstrapBuilder
         Portal::MODULE_OPS_VEHICLES => ['label' => 'Chiptuning', 'path' => '/operations/vehicles'],
         Portal::MODULE_OPS_SEARCH => ['label' => 'Suche', 'path' => '/operations/search'],
         Portal::MODULE_OPS_CUSTOMERS => ['label' => 'Kunden', 'path' => '/operations/customers'],
-        Portal::MODULE_OPS_TICKETS => ['label' => 'Tickets', 'path' => '/operations/tickets'],
-        Portal::MODULE_OPS_EMAIL => ['label' => 'E-Mail', 'path' => '/operations/email'],
-        Portal::MODULE_OPS_CALENDAR => ['label' => 'Kalender', 'path' => '/operations/calendar'],
         Portal::MODULE_OPS_INSTALLATION => ['label' => 'Installation', 'path' => '/operations/installation'],
         Portal::MODULE_OPS_DSG => ['label' => 'Getriebe', 'path' => '/operations/dsg'],
         Portal::MODULE_OPS_CONTACT => ['label' => 'Kontakt', 'path' => '/operations/contact'],
+        'ops_scraper' => ['label' => 'Scraper-Daten', 'path' => '/operations/scraper'],
     ];
 
     /**
@@ -102,19 +100,7 @@ final class SuperadminPortalBootstrapBuilder
             ];
         }
 
-        if ($items !== []) {
-            return $items;
-        }
-
-        return array_map(
-            static fn (string $key, array $config): array => [
-                'key' => $key,
-                'label' => $config['label'],
-                'path' => $config['path'],
-            ],
-            array_keys(self::OPERATIONS_NAVIGATION),
-            array_values(self::OPERATIONS_NAVIGATION)
-        );
+        return $items;
     }
 
     private function humanize(string $value): string

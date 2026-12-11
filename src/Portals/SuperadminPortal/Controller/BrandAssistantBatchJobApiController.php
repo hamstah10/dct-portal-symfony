@@ -18,6 +18,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Routing\Attribute\Route;
@@ -140,6 +141,7 @@ final class BrandAssistantBatchJobApiController extends AbstractController
 
         $job = new BrandAssistantBatchJob();
         $job->setName($name)
+            ->setAutoSave(true === ($payload['autoSave'] ?? false))
             ->setTemplate($template)
             ->setPrompt($this->mergedTemplate($template, self::JOB_TEMPLATES[$template], [], $this->templateOverrides())['prompt']);
 
@@ -174,6 +176,7 @@ final class BrandAssistantBatchJobApiController extends AbstractController
             'name' => $job->getName(),
             'template' => $job->getTemplate(),
             'status' => $job->getStatus(),
+            'autoSave' => $job->isAutoSave(),
         ]], 201);
     }
 
@@ -354,6 +357,42 @@ final class BrandAssistantBatchJobApiController extends AbstractController
             'failedItems' => $job->getFailedCount(),
             'items' => $items,
         ]]);
+    }
+
+    /** Startet einen Job neu: fehlgeschlagene Motoren werden zurückgesetzt, fertige Ergebnisse bleiben erhalten. */
+    #[Route('/operations-api/batch-jobs/{id}/restart', name: 'superadmin_portal_batch_jobs_restart', requirements: ['id' => '\d+'], methods: ['POST'])]
+    public function restartJob(int $id, Request $request): JsonResponse
+    {
+        $this->assertAccess($request);
+
+        $job = $this->entityManager->getRepository(BrandAssistantBatchJob::class)->find($id);
+        if (!$job instanceof BrandAssistantBatchJob) {
+            throw new NotFoundHttpException('Job not found');
+        }
+
+        // Ein Job, der nach einem Worker-Neustart in „processing“ hängt, darf nach 10 Minuten neu gestartet werden.
+        if (BrandAssistantBatchJob::STATUS_PROCESSING === $job->getStatus()) {
+            $startedAt = $job->getStartedAt();
+            if (null === $startedAt || $startedAt > new \DateTimeImmutable('-10 minutes')) {
+                throw new ConflictHttpException('Der Job läuft noch.');
+            }
+        }
+
+        foreach ($job->getItems() as $item) {
+            if ($item instanceof BrandAssistantBatchJobItem && null === $item->getResult()) {
+                $item->setError(null)->setProcessedAt(null);
+            }
+        }
+
+        $job->setStatus(BrandAssistantBatchJob::STATUS_PENDING)
+            ->setErrorMessage(null)
+            ->setStartedAt(null)
+            ->setCompletedAt(null);
+        $this->entityManager->flush();
+
+        $this->messageBus->dispatch(new ProcessBrandAssistantBatchJobMessage($job->getId()));
+
+        return $this->json(['data' => ['id' => $job->getId(), 'status' => $job->getStatus()]]);
     }
 
     private function assertAccess(Request $request): void

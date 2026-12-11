@@ -31,6 +31,9 @@ class TuningDatenbankSpider(scrapy.Spider):
 
     BASE_URL = "https://anfrage.tuning-datenbank.de"
 
+    # Ausgabe-Ordner wie bei den anderen Scrapern (data/output/<spider>/<typ>), damit der Import den Fahrzeugtyp erkennt.
+    TYPE_FOLDERS = {"car": "car", "truck": "truck", "motorbikes": "moto", "tractor": "agricultural"}
+
     custom_settings = {
         "ROBOTSTXT_OBEY": False,
         "DOWNLOAD_DELAY": 1.0,
@@ -215,7 +218,7 @@ class TuningDatenbankSpider(scrapy.Spider):
                 continue
 
             brand_slug = self.slugify(manufacturer_name)
-            type_slug = self.slugify(vehicle_type["name"])
+            type_slug = self.type_folder(vehicle_type["name"])
             if not self.force and self.is_existing_output_valid(type_slug, brand_slug):
                 self.file_logger.info("SKIP type=%s brand=%s (output already exists)", type_slug, brand_slug)
                 continue
@@ -416,7 +419,7 @@ class TuningDatenbankSpider(scrapy.Spider):
         """Schreibt die Marken-Datei sofort nach jedem verarbeiteten Motor neu (Zwischenstand),
         damit bei Abbruch/Absturz eines langen Laufs kein bereits gescrapter Fortschritt verloren geht."""
         brand = self.brand_data[brand_slug]
-        type_slug = self.slugify(brand["vehicle_type"] or "")
+        type_slug = self.type_folder(brand["vehicle_type"] or "")
         payload = self.serialize_brand(brand_slug)
         output_path = self.brand_output_path(type_slug, brand_slug)
         tmp_path = output_path + ".tmp"
@@ -640,6 +643,10 @@ class TuningDatenbankSpider(scrapy.Spider):
         if value is None:
             return default
         return str(value).strip().lower() in {"1", "true", "yes", "on"}
+
+    def type_folder(self, vehicle_type):
+        slug = self.slugify(vehicle_type)
+        return self.TYPE_FOLDERS.get(slug, slug)
 
     def slugify(self, value):
         value = str(value or "").strip().lower()

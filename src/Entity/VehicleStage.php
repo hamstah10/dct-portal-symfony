@@ -3,8 +3,11 @@
 namespace App\Entity;
 
 use App\Repository\VehicleStageRepository;
+use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: VehicleStageRepository::class)]
 #[ORM\Table(name: 'tx_chiptuningdatabase_vehiclestage')]
@@ -85,6 +88,19 @@ class VehicleStage
      * @var array<int, mixed>
      */
     private array $uploadedImages = [];
+
+    /**
+     * @var Collection<int, VehicleStageHardware>
+     */
+    #[ORM\OneToMany(mappedBy: 'stage', targetEntity: VehicleStageHardware::class, cascade: ['persist', 'remove'], orphanRemoval: true)]
+    #[ORM\OrderBy(['sorting' => 'ASC', 'id' => 'ASC'])]
+    #[Assert\Valid]
+    private Collection $hardwareItems;
+
+    public function __construct()
+    {
+        $this->hardwareItems = new ArrayCollection();
+    }
 
     public function __toString(): string
     {
@@ -412,6 +428,47 @@ class VehicleStage
 
         $decoded = json_decode($value, true);
         $this->dynoChart = is_array($decoded) ? $decoded : $this->dynoChart;
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, VehicleStageHardware>
+     */
+    public function getHardwareItems(): Collection
+    {
+        return $this->hardwareItems;
+    }
+
+    /** Kurzfassung für die Listenansicht: Anzahl der Teile und Summe der Nettopreise. */
+    public function getHardwareSummary(): string
+    {
+        $count = $this->hardwareItems->count();
+        if (0 === $count) {
+            return '-';
+        }
+
+        $total = 0.0;
+        foreach ($this->hardwareItems as $item) {
+            $total += (float) $item->getLineTotalNet();
+        }
+
+        return sprintf('%d Teil(e)%s', $count, $total > 0 ? ' · '.number_format($total, 2, ',', '.').' € netto' : '');
+    }
+
+    public function addHardwareItem(VehicleStageHardware $item): static
+    {
+        if (!$this->hardwareItems->contains($item)) {
+            $this->hardwareItems->add($item);
+            $item->setStage($this);
+        }
+
+        return $this;
+    }
+
+    public function removeHardwareItem(VehicleStageHardware $item): static
+    {
+        $this->hardwareItems->removeElement($item);
 
         return $this;
     }

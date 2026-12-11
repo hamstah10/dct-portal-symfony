@@ -1,0 +1,47 @@
+[
+  {
+    "id": 7675,
+    "slug": "arctic-cat",
+    "name": "Arctic Cat"
+  },
+  {
+    "id": 7649,
+    "slug": "bmw-motorrad",
+    "name": "BMW Motorrad"
+  },
+  {
+    "id": 7681,
+    "slug": "can-am",
+    "name": "Can-Am"
+  },
+  {
+    "id": 7672,
+    "slug": "cf-moto",
+    "name": "CF Moto"
+  },
+  {
+    "id": 7653,
+    "slug": "ducati",
+    "name": "Ducati"
+  },
+  {
+    "id": 7659,
+    "slug": "harley-davidson",
+    "name": "Harley-Davidson"
+  },
+  {
+    "id": 7669,
+    "slug": "kawasaki",
+    "name": "Kawasaki"
+  },
+  {
+    "id": 7678,
+    "slug": "ktm-1",
+    "name": "KTM"
+  },
+  {
+    "id": 7666,
+    "slug": "polaris",
+    "name": "Polaris"
+  }
+]

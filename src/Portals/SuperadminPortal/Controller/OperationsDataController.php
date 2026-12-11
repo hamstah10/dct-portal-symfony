@@ -13,7 +13,9 @@ use App\Entity\Kunde;
 use App\Entity\KundeCreditTransaction;
 use App\Entity\SupportEmailMessage;
 use App\Entity\SupportTicket;
+use App\Entity\SuperadminEngineBookmark;
 use App\Entity\SuperadminCalendarEntry;
+use App\Entity\SuperadminCalendarCategory;
 use App\Entity\SuperadminCalendarEvent;
 use App\Entity\SuperadminPinnedVehicleType;
 use App\Entity\SuperadminRememberedVehicle;
@@ -130,6 +132,7 @@ final class OperationsDataController extends AbstractController
                 'id' => $brand->getId(),
                 'name' => $brand->getName(),
                 'showInTopMenu' => $brand->isShowInTopMenu(),
+                'sorting' => $brand->getSorting(),
             ],
             $brands
         ))]);
@@ -810,8 +813,30 @@ final class OperationsDataController extends AbstractController
             ->getQuery()
             ->getResult();
 
+        $user = $this->getUser();
+        if (!$user instanceof \App\Entity\User) {
+            throw $this->createAccessDeniedException();
+        }
+
+        $counts = [];
+        if ($vehicles !== []) {
+            $rows = $this->entityManager->createQueryBuilder()
+                ->select('IDENTITY(b.engine) AS engineId, COUNT(b.id) AS bookmarkCount')
+                ->from(SuperadminEngineBookmark::class, 'b')
+                ->where('b.user = :user')
+                ->andWhere('b.engine IN (:engineIds)')
+                ->setParameter('user', $user)
+                ->setParameter('engineIds', array_map(static fn (SuperadminRememberedVehicle $vehicle): int => $vehicle->getEngineId(), $vehicles))
+                ->groupBy('b.engine')
+                ->getQuery()
+                ->getArrayResult();
+            foreach ($rows as $row) {
+                $counts[(int) $row['engineId']] = (int) $row['bookmarkCount'];
+            }
+        }
+
         return $this->json([
-            'data' => array_map(fn (SuperadminRememberedVehicle $vehicle): array => $this->serializeRememberedVehicle($vehicle), $vehicles),
+            'data' => array_map(fn (SuperadminRememberedVehicle $vehicle): array => $this->serializeRememberedVehicle($vehicle, $counts[$vehicle->getEngineId()] ?? 0), $vehicles),
         ]);
     }
 
@@ -819,6 +844,11 @@ final class OperationsDataController extends AbstractController
     public function rememberedVehicleCreate(Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
     {
         $this->assertOperationsRequest($request, $portalRuntimeResolver);
+
+        $user = $this->getUser();
+        if (!$user instanceof \App\Entity\User) {
+            throw $this->createAccessDeniedException();
+        }
 
         $body = json_decode((string) $request->getContent(), true);
         if (!is_array($body)) {
@@ -873,7 +903,12 @@ final class OperationsDataController extends AbstractController
         $this->entityManager->persist($vehicle);
         $this->entityManager->flush();
 
-        return $this->json(['data' => $this->serializeRememberedVehicle($vehicle)], $isNew ? 201 : 200);
+        $bookmarkCount = $this->entityManager->getRepository(SuperadminEngineBookmark::class)->count([
+            'engine' => $this->entityManager->getReference(\App\Entity\VehicleEngine::class, $engineId),
+            'user' => $user,
+        ]);
+
+        return $this->json(['data' => $this->serializeRememberedVehicle($vehicle, $bookmarkCount)], $isNew ? 201 : 200);
     }
 
     #[Route('/operations-api/remembered-vehicles/{id}', name: 'superadmin_portal_operations_api_remembered_vehicle_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
@@ -1110,6 +1145,221 @@ final class OperationsDataController extends AbstractController
         return $this->json(['data' => ['id' => $id, 'deleted' => true]]);
     }
 
+    #[Route('/operations-api/calendar-categories', name: 'superadmin_portal_operations_api_calendar_categories_list', methods: ['GET'])]
+    public function calendarCategoryList(Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
+    {
+        $this->assertOperationsRequest($request, $portalRuntimeResolver);
+
+        $counts = [];
+        foreach ($this->entityManager->getConnection()->fetchAllAssociative('SELECT calendar_id, COUNT(*) AS c FROM superadmin_calendar_event GROUP BY calendar_id') as $row) {
+            $counts[(string) $row['calendar_id']] = (int) $row['c'];
+        }
+
+        return $this->json(['data' => array_map(
+            fn (SuperadminCalendarCategory $category): array => $this->serializeCalendarCategory($category, $counts[$category->getKey()] ?? 0),
+            $this->calendarCategories(),
+        )]);
+    }
+
+    #[Route('/operations-api/calendar-categories', name: 'superadmin_portal_operations_api_calendar_categories_create', methods: ['POST'])]
+    public function calendarCategoryCreate(Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
+    {
+        $this->assertOperationsRequest($request, $portalRuntimeResolver);
+
+        $body = json_decode((string) $request->getContent(), true);
+        if (!is_array($body)) {
+            return $this->json(['message' => 'Ungültige Anfrage.'], 400);
+        }
+
+        $label = trim((string) ($body['label'] ?? ''));
+        if ('' === $label) {
+            return $this->json(['message' => 'Name fehlt.'], 400);
+        }
+        if (mb_strlen($label) > 80) {
+            return $this->json(['message' => 'Name ist zu lang (max. 80 Zeichen).'], 400);
+        }
+
+        $existing = $this->calendarCategories();
+        foreach ($existing as $category) {
+            if (mb_strtolower($category->getLabel()) === mb_strtolower($label)) {
+                return $this->json(['message' => 'Eine Kategorie mit diesem Namen gibt es schon.'], 409);
+            }
+        }
+
+        $maxSort = 0;
+        foreach ($existing as $category) {
+            $maxSort = max($maxSort, $category->getSortOrder());
+        }
+
+        $category = (new SuperadminCalendarCategory())
+            ->setKey($this->uniqueCalendarCategoryKey($label, array_map(static fn (SuperadminCalendarCategory $c): string => $c->getKey(), $existing)))
+            ->setLabel($label)
+            ->setColor($this->normalizeHexColor($body['color'] ?? null) ?? '#64748b')
+            ->setSortOrder($maxSort + 10);
+
+        $this->entityManager->persist($category);
+        $this->entityManager->flush();
+
+        return $this->json(['data' => $this->serializeCalendarCategory($category, 0)], 201);
+    }
+
+    #[Route('/operations-api/calendar-categories/{id}', name: 'superadmin_portal_operations_api_calendar_categories_update', requirements: ['id' => '\d+'], methods: ['PUT'])]
+    public function calendarCategoryUpdate(int $id, Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
+    {
+        $this->assertOperationsRequest($request, $portalRuntimeResolver);
+
+        $category = $this->entityManager->getRepository(SuperadminCalendarCategory::class)->find($id);
+        if (!$category instanceof SuperadminCalendarCategory) {
+            return $this->json(['message' => 'Kategorie nicht gefunden.'], 404);
+        }
+
+        $body = json_decode((string) $request->getContent(), true);
+        if (!is_array($body)) {
+            return $this->json(['message' => 'Ungültige Anfrage.'], 400);
+        }
+
+        if (array_key_exists('label', $body)) {
+            $label = trim((string) $body['label']);
+            if ('' === $label || mb_strlen($label) > 80) {
+                return $this->json(['message' => 'Name fehlt oder ist zu lang (max. 80 Zeichen).'], 400);
+            }
+            foreach ($this->calendarCategories() as $other) {
+                if ($other->getId() !== $category->getId() && mb_strtolower($other->getLabel()) === mb_strtolower($label)) {
+                    return $this->json(['message' => 'Eine Kategorie mit diesem Namen gibt es schon.'], 409);
+                }
+            }
+            $category->setLabel($label);
+        }
+        if (array_key_exists('color', $body)) {
+            $color = $this->normalizeHexColor($body['color']);
+            if (null === $color) {
+                return $this->json(['message' => 'Farbe muss ein Hex-Wert sein, z. B. #DB2424.'], 400);
+            }
+            $category->setColor($color);
+        }
+        if (array_key_exists('sortOrder', $body)) {
+            $category->setSortOrder((int) $body['sortOrder']);
+        }
+
+        $this->entityManager->flush();
+
+        $count = (int) $this->entityManager->getConnection()->fetchOne('SELECT COUNT(*) FROM superadmin_calendar_event WHERE calendar_id = ?', [$category->getKey()]);
+
+        return $this->json(['data' => $this->serializeCalendarCategory($category, $count)]);
+    }
+
+    /**
+     * Löscht eine Kategorie. Hat sie Termine, muss ?moveTo={key} angegeben werden – die Termine
+     * (und Partner-Wizard-Clients, die dort buchen) werden dann in diese Kategorie verschoben.
+     */
+    #[Route('/operations-api/calendar-categories/{id}', name: 'superadmin_portal_operations_api_calendar_categories_delete', requirements: ['id' => '\d+'], methods: ['DELETE'])]
+    public function calendarCategoryDelete(int $id, Request $request, PortalRuntimeResolver $portalRuntimeResolver): JsonResponse
+    {
+        $this->assertOperationsRequest($request, $portalRuntimeResolver);
+
+        $category = $this->entityManager->getRepository(SuperadminCalendarCategory::class)->find($id);
+        if (!$category instanceof SuperadminCalendarCategory) {
+            return $this->json(['message' => 'Kategorie nicht gefunden.'], 404);
+        }
+
+        $all = $this->calendarCategories();
+        if (count($all) <= 1) {
+            return $this->json(['message' => 'Die letzte Kategorie kann nicht gelöscht werden.'], 409);
+        }
+
+        $connection = $this->entityManager->getConnection();
+        $key = $category->getKey();
+        $eventCount = (int) $connection->fetchOne('SELECT COUNT(*) FROM superadmin_calendar_event WHERE calendar_id = ?', [$key]);
+        $moveTo = trim((string) $request->query->get('moveTo', ''));
+
+        if ($eventCount > 0) {
+            if ('' === $moveTo) {
+                return $this->json([
+                    'message' => sprintf('In dieser Kategorie liegen %d Termin(e). Bitte eine Kategorie wählen, in die sie verschoben werden.', $eventCount),
+                    'eventCount' => $eventCount,
+                ], 409);
+            }
+            if ($moveTo === $key || !in_array($moveTo, array_map(static fn (SuperadminCalendarCategory $c): string => $c->getKey(), $all), true)) {
+                return $this->json(['message' => 'Ziel-Kategorie ist ungültig.'], 400);
+            }
+        }
+
+        $fallback = '' !== $moveTo && $moveTo !== $key ? $moveTo : null;
+        if (null === $fallback) {
+            foreach ($all as $other) {
+                if ($other->getKey() !== $key) {
+                    $fallback = $other->getKey();
+                    break;
+                }
+            }
+        }
+
+        $connection->beginTransaction();
+        try {
+            $moved = $connection->executeStatement('UPDATE superadmin_calendar_event SET calendar_id = ? WHERE calendar_id = ?', [$fallback, $key]);
+            // Partner-Wizard-Clients, die in diese Kategorie buchen, auf die Ziel-Kategorie umstellen
+            if ($connection->createSchemaManager()->tablesExist(['tfd_partner_wizard_client'])) {
+                $connection->executeStatement('UPDATE tfd_partner_wizard_client SET appointment_calendar_id = ? WHERE appointment_calendar_id = ?', [$fallback, $key]);
+            }
+            $this->entityManager->remove($category);
+            $this->entityManager->flush();
+            $connection->commit();
+        } catch (\Throwable $exception) {
+            $connection->rollBack();
+            throw $exception;
+        }
+
+        return $this->json(['data' => ['id' => $id, 'deleted' => true, 'movedEvents' => $moved, 'movedTo' => $fallback]]);
+    }
+
+    /** @return list<SuperadminCalendarCategory> */
+    private function calendarCategories(): array
+    {
+        return $this->entityManager->getRepository(SuperadminCalendarCategory::class)->findBy([], ['sortOrder' => 'ASC', 'id' => 'ASC']);
+    }
+
+    /** @return list<string> */
+    private function calendarCategoryKeys(): array
+    {
+        return array_map(static fn (SuperadminCalendarCategory $category): string => $category->getKey(), $this->calendarCategories());
+    }
+
+    /** @param list<string> $existingKeys */
+    private function uniqueCalendarCategoryKey(string $label, array $existingKeys): string
+    {
+        $base = strtolower(strtr($label, ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'Ä' => 'ae', 'Ö' => 'oe', 'Ü' => 'ue', 'ß' => 'ss']));
+        $base = trim((string) preg_replace('/[^a-z0-9]+/', '-', $base), '-');
+        $base = substr('' !== $base ? $base : 'kategorie', 0, 16);
+        $base = rtrim($base, '-') ?: 'kategorie';
+
+        $key = $base;
+        for ($i = 2; in_array($key, $existingKeys, true); ++$i) {
+            $key = $base.'-'.$i;
+        }
+
+        return $key;
+    }
+
+    private function normalizeHexColor(mixed $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return 1 === preg_match('/^#[0-9a-fA-F]{6}$/', $value) ? $value : null;
+    }
+
+    /** @return array<string, mixed> */
+    private function serializeCalendarCategory(SuperadminCalendarCategory $category, int $eventCount): array
+    {
+        return [
+            'id' => $category->getId(),
+            'key' => $category->getKey(),
+            'label' => $category->getLabel(),
+            'color' => $category->getColor(),
+            'sortOrder' => $category->getSortOrder(),
+            'eventCount' => $eventCount,
+        ];
+    }
+
     /**
      * Übernimmt die Felder aus dem Request. Gibt eine Fehlermeldung zurück oder null bei Erfolg.
      *
@@ -1141,9 +1391,10 @@ final class OperationsDataController extends AbstractController
             return 'Firma nicht gefunden.';
         }
 
-        $calendarId = in_array($body['calendarId'] ?? null, ['support', 'operations', 'marketing'], true)
+        $calendarKeys = $this->calendarCategoryKeys();
+        $calendarId = in_array($body['calendarId'] ?? null, $calendarKeys, true)
             ? (string) $body['calendarId']
-            : 'support';
+            : ($calendarKeys[0] ?? 'support');
         $guests = is_array($body['guests'] ?? null)
             ? array_values(array_filter(array_map(static fn (mixed $guest): string => trim((string) $guest), $body['guests']), static fn (string $guest): bool => '' !== $guest))
             : [];
@@ -1753,7 +2004,7 @@ final class OperationsDataController extends AbstractController
             'tax_number' => $customer->getSteuernummer(),
             'lexware_contact_id' => $customer->getLexwareContactId(),
             'credits' => $customer->getCredits(),
-            'brevo_synced_at' => $customer->getBrevoSyncedAt()?->format(\DateTimeInterface::ATOM),
+            'listmonk_synced_at' => $customer->getListmonkSyncedAt()?->format(\DateTimeInterface::ATOM),
             'password_changed_at' => $customer->getPasswordChangedAt()?->format(\DateTimeInterface::ATOM),
             'recent_orders' => array_map(
                 fn (Auftrag $order): array => $this->serializeOrder($order),
@@ -1892,7 +2143,7 @@ final class OperationsDataController extends AbstractController
         ];
     }
 
-    private function serializeRememberedVehicle(SuperadminRememberedVehicle $vehicle): array
+    private function serializeRememberedVehicle(SuperadminRememberedVehicle $vehicle, int $bookmarkCount = 0): array
     {
         $selection = $vehicle->getSelection();
 
@@ -1911,6 +2162,7 @@ final class OperationsDataController extends AbstractController
             'savedAt' => $vehicle->getUpdatedAt()->format(\DateTimeInterface::ATOM),
             'created_at' => $vehicle->getCreatedAt()->format(\DateTimeInterface::ATOM),
             'updated_at' => $vehicle->getUpdatedAt()->format(\DateTimeInterface::ATOM),
+            'bookmark_count' => $bookmarkCount,
         ];
     }
 

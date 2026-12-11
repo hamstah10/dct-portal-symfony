@@ -7,6 +7,7 @@ namespace App\Service;
 use App\Entity\GearboxDtcCode;
 use App\Entity\GearboxStageInfo;
 use App\Entity\GearboxStageOption;
+use App\Entity\Tool;
 use App\Entity\ToolManufacturer;
 use App\Entity\ToolMethode;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
@@ -51,6 +52,17 @@ final class VehicleMasterDataService
             'fields' => [
                 'name' => ['type' => 'string'],
                 'beschreibung' => ['type' => 'nullable'],
+                'active' => ['type' => 'bool'],
+            ],
+        ],
+        'tools' => [
+            'class' => Tool::class,
+            'label' => 'Tool',
+            'fields' => [
+                'name' => ['type' => 'string'],
+                'slug' => ['type' => 'nullable'],
+                'beschreibung' => ['type' => 'nullable'],
+                'sorting' => ['type' => 'int'],
                 'active' => ['type' => 'bool'],
             ],
         ],
@@ -135,6 +147,10 @@ final class VehicleMasterDataService
             $this->entityManager->persist($entity);
         }
 
+        if ($resource === 'tool-methodes') {
+            $this->assertUniqueMethodName($entity, $payload, $id > 0);
+        }
+
         foreach ($config['fields'] as $key => $definition) {
             if ($id > 0 && !array_key_exists($key, $payload)) {
                 continue;
@@ -147,6 +163,10 @@ final class VehicleMasterDataService
 
         if ($resource === 'tool-methodes' && array_key_exists('toolManufacturerIds', $payload)) {
             $this->syncToolManufacturers($entity, $payload['toolManufacturerIds']);
+        }
+
+        if ($resource === 'tools') {
+            $this->applyToolRelations($entity, $payload, $id > 0);
         }
 
         $this->entityManager->flush();
@@ -246,6 +266,83 @@ final class VehicleMasterDataService
     }
 
     /**
+     * Methoden-Namen sind eindeutig (ohne Beachtung von Gross-/Kleinschreibung und Leerzeichen), damit keine Duplikate wie zweimal "OBD" entstehen.
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function assertUniqueMethodName(object $entity, array $payload, bool $isUpdate): void
+    {
+        if (!$entity instanceof ToolMethode || ($isUpdate && !array_key_exists('name', $payload))) {
+            return;
+        }
+
+        $name = mb_strtolower(trim(is_scalar($payload['name'] ?? null) ? (string) $payload['name'] : ''));
+        if ($name === '') {
+            return;
+        }
+
+        $existing = $this->entityManager->getRepository(ToolMethode::class)->createQueryBuilder('m')
+            ->andWhere('LOWER(TRIM(m.name)) = :name')
+            ->setParameter('name', $name)
+            ->getQuery()
+            ->getResult();
+
+        foreach ($existing as $method) {
+            if ($method !== $entity) {
+                if (!$isUpdate) {
+                    $this->entityManager->detach($entity);
+                }
+                throw new \LogicException(sprintf('Tool-Methode "%s" gibt es bereits.', $method->getName()));
+            }
+        }
+    }
+
+    /**
+     * Hersteller (Pflicht bei Neuanlage) und Methoden eines Tools; bei Updates bleiben nicht uebergebene Schluessel unveraendert.
+     *
+     * @param array<string, mixed> $payload
+     */
+    private function applyToolRelations(object $entity, array $payload, bool $isUpdate): void
+    {
+        if (!$entity instanceof Tool) {
+            return;
+        }
+
+        if (array_key_exists('toolManufacturerId', $payload) || !$isUpdate) {
+            $manufacturer = $this->entityManager->find(ToolManufacturer::class, (int) ($payload['toolManufacturerId'] ?? 0));
+            if (!$manufacturer instanceof ToolManufacturer) {
+                if (!$isUpdate) {
+                    // Neu angelegt, aber ungueltig: nicht im Unit of Work belassen, sonst scheitert ein spaeteres flush().
+                    $this->entityManager->detach($entity);
+                }
+                throw new \InvalidArgumentException('Tool: Feld "toolManufacturerId" ist erforderlich und muss einen vorhandenen Tool-Hersteller nennen.');
+            }
+            $entity->setToolManufacturer($manufacturer);
+        }
+
+        if (array_key_exists('methodIds', $payload)) {
+            $wanted = is_array($payload['methodIds']) ? array_map('intval', $payload['methodIds']) : [];
+            $wanted = array_values(array_unique(array_filter($wanted, static fn (int $id): bool => $id > 0)));
+
+            foreach ($entity->getMethodes()->toArray() as $current) {
+                if (!in_array((int) $current->getId(), $wanted, true)) {
+                    $entity->removeMethode($current);
+                }
+            }
+            $currentIds = array_map(static fn (ToolMethode $m): int => (int) $m->getId(), $entity->getMethodes()->toArray());
+            foreach ($wanted as $id) {
+                if (in_array($id, $currentIds, true)) {
+                    continue;
+                }
+                $methode = $this->entityManager->find(ToolMethode::class, $id);
+                if ($methode instanceof ToolMethode) {
+                    $entity->addMethode($methode);
+                }
+            }
+        }
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function serialize(string $resource, object $entity): array
@@ -255,6 +352,16 @@ final class VehicleMasterDataService
 
         foreach (array_keys($config['fields']) as $key) {
             $row[$key] = $this->accessor->getValue($entity, $key);
+        }
+
+        if ($entity instanceof Tool) {
+            $row['toolManufacturerId'] = $entity->getToolManufacturer()?->getId();
+            $row['toolManufacturerName'] = $entity->getToolManufacturer()?->getName();
+            $row['methodNames'] = implode(', ', array_map(static fn (ToolMethode $m): string => $m->getName(), $entity->getMethodes()->toArray()));
+            $row['methodIds'] = array_values(array_map(
+                static fn (ToolMethode $m): int => (int) $m->getId(),
+                $entity->getMethodes()->toArray()
+            ));
         }
 
         if ($entity instanceof ToolMethode) {

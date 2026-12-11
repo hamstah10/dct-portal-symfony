@@ -6,6 +6,7 @@ use App\Entity\BrandMaster;
 use App\Entity\Ecu;
 use App\Entity\EcuManufacturer;
 use App\Entity\EcuOption;
+use App\Entity\EcuOptionMaster;
 use App\Entity\ToolMethode;
 use App\Entity\VehicleBrand;
 use App\Entity\VehicleDataPool;
@@ -28,6 +29,9 @@ final class OlsxVehicleImporter
         'boat' => 'boat',
         'jetski' => 'jetski',
         'atv' => 'atv',
+        // Typnamen der Tuning Datenbank (falls Dateien noch in deren Ordnern liegen)
+        'motorbikes' => 'motorrad',
+        'tractor' => 'agrar',
     ];
 
     private readonly AsciiSlugger $slugger;
@@ -88,9 +92,14 @@ final class OlsxVehicleImporter
 
     private string $currentScraperSource = 'legacy';
 
+    /** @var array<string, string> */
+    private array $unmatchedOptionNames = [];
+
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
+        private readonly GermanTextTranslator $translator,
+        private readonly EcuOptionMasterMatcher $optionMasterMatcher,
     ) {
         $this->slugger = new AsciiSlugger();
     }
@@ -159,6 +168,20 @@ final class OlsxVehicleImporter
                                 continue;
                             }
 
+                            // „Stock“ (Serienstand, z. B. bei Tuning Datenbank) ist keine Tuning-Stage.
+                            if ('stock' === strtolower(trim((string) ($stageRow['slug'] ?? $stageRow['name'] ?? '')))) {
+                                continue;
+                            }
+
+                            // Tuning Datenbank liefert die Kurven am Motor: dyno_charts je Stage-Slug, ältere Dateien nur dyno_chart (gehört zu Stage 1).
+                            if (empty($stageRow['dyno_chart'])) {
+                                $stageSlug = (string) ($stageRow['slug'] ?? '');
+                                $engineChart = $engineRow['dyno_charts'][$stageSlug] ?? (('stage-1' === $stageSlug) ? ($engineRow['dyno_chart'] ?? null) : null);
+                                if (is_array($engineChart) && [] !== $engineChart) {
+                                    $stageRow['dyno_chart'] = $engineChart;
+                                }
+                            }
+
                             $this->upsertStage($stageRow, $engine, $pool, $stageIndex);
                             ++$stats['Stages'];
                         }
@@ -194,6 +217,7 @@ final class OlsxVehicleImporter
             }
         }
 
+        $stats['OptionsOhneMaster'] = count($this->unmatchedOptionNames);
         $stats['Created'] = $this->writeStats['Created'];
         $stats['Updated'] = $this->writeStats['Updated'];
         $stats['Unchanged'] = $this->writeStats['Unchanged'];
@@ -517,7 +541,7 @@ final class OlsxVehicleImporter
             ->setDescription($this->nullableString($engineRow['url'] ?? null))
             ->setHorsepower($this->toNullableInt($original['power_ps'] ?? null))
             ->setTorque($this->toNullableInt($original['torque_nm'] ?? null))
-            ->setFuel($this->nullableString($engineRow['fuel_type'] ?? null))
+            ->setFuel($this->translator->translate($this->nullableString($engineRow['fuel_type'] ?? null)))
             ->setSorting($sorting)
             ->setActive(true);
 
@@ -580,6 +604,10 @@ final class OlsxVehicleImporter
             ->setVideos(null)
             ->setEcu(null)
             ->setActive(true);
+
+        if (isset($stageRow['dyno_chart']) && is_array($stageRow['dyno_chart']) && [] !== $stageRow['dyno_chart']) {
+            $stage->setDynoChart($stageRow['dyno_chart']);
+        }
 
         $after = [
             'name' => $stage->getName(),
@@ -766,6 +794,19 @@ final class OlsxVehicleImporter
         $option->setName($name);
         $option->setDescription($optionRow['description'] ?? null);
 
+        // Nomenklatur: Anbieter-Bezeichnung auf die Master-Option abbilden (Name, Slug oder Alias; auch ueber den Code).
+        if (!$option->getMasterOption() instanceof EcuOptionMaster) {
+            $master = $this->optionMasterMatcher->match($name, $this->nullableString($optionRow['code'] ?? null));
+            if ($master instanceof EcuOptionMaster) {
+                $option->setMasterOption($master);
+                if (null === $option->getCategoryMaster()) {
+                    $option->setCategoryMaster($master->getCategoryMaster());
+                }
+            } else {
+                $this->unmatchedOptionNames[mb_strtolower($name)] = $name;
+            }
+        }
+
         $after = [
             'name' => $option->getName(),
             'description' => $option->getDescription(),
@@ -905,8 +946,14 @@ final class OlsxVehicleImporter
             return $this->toolMethodCache[$key];
         }
 
-        $repository = $this->entityManager->getRepository(ToolMethode::class);
-        $tool = $repository->findOneBy(['name' => $name]);
+        // Ohne Beachtung von Gross-/Kleinschreibung und Leerzeichen suchen, damit kein Duplikat (z. B. "obd" neben "OBD") entsteht.
+        $tool = $this->entityManager->getRepository(ToolMethode::class)->createQueryBuilder('m')
+            ->andWhere('LOWER(TRIM(m.name)) = :name')
+            ->setParameter('name', mb_strtolower(trim($name)))
+            ->orderBy('m.id', 'ASC')
+            ->setMaxResults(1)
+            ->getQuery()
+            ->getOneOrNullResult();
         if (!$tool instanceof ToolMethode) {
             $tool = new ToolMethode();
             $tool->setName($name);

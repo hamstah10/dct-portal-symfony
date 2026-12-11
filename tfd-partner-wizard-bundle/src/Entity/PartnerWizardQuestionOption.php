@@ -4,6 +4,7 @@ namespace Tfd\PartnerWizardBundle\Entity;
 
 use App\Entity\MediaAsset;
 use Doctrine\ORM\Mapping as ORM;
+use Tfd\PartnerWizardBundle\Util\PartnerWizardRichText;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'tfd_partner_wizard_question_option')]
@@ -61,7 +62,7 @@ class PartnerWizardQuestionOption
     public function getTitle(): string { return $this->title; }
     public function setTitle(string $title): self { $this->title = $title; return $this; }
     public function getText(): ?string { return $this->text; }
-    public function setText(?string $text): self { $this->text = $text; return $this; }
+    public function setText(?string $text): self { $this->text = PartnerWizardRichText::sanitize($text); return $this; }
     public function getIcon(): ?string { return $this->icon; }
     public function setIcon(?string $icon): self { $this->icon = $icon; return $this; }
     public function getMediaAsset(): ?MediaAsset { return $this->mediaAsset; }

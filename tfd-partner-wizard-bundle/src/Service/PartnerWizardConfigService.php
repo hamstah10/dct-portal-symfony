@@ -9,10 +9,12 @@ use App\Entity\VehicleType;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardClient;
+use Tfd\PartnerWizardBundle\Entity\PartnerWizardFeature;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardPackage;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardQuestion;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardQuestionOption;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardStep;
+use Tfd\PartnerWizardBundle\Entity\PartnerWizardService;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardTool;
 
 final class PartnerWizardConfigService
@@ -58,7 +60,7 @@ final class PartnerWizardConfigService
                 fn (VehicleType $vehicleType) => $this->serializeVehicleType($vehicleType),
                 $client->getEnabledVehicleCategories()->toArray()
             ),
-            'enabledServices' => $client->getEnabledServices(),
+            'enabledServices' => $client->getEnabledServiceKeys(),
             'currentToolOptions' => array_map(
                 fn (ToolManufacturer $toolManufacturer) => $this->serializeCurrentToolOption($toolManufacturer),
                 $client->getEnabledCurrentTools()->toArray()
@@ -76,7 +78,7 @@ final class PartnerWizardConfigService
                     fn (VehicleType $vehicleType) => $this->serializeVehicleType($vehicleType),
                     $tool->getRecommendedForVehicleCategories()->toArray()
                 ),
-                'services' => $tool->getRecommendedForServices(),
+                'services' => $tool->getRecommendedForServiceKeys(),
                 'level' => $tool->getLevel(),
                 'imageUrl' => $tool->getImageUrl(),
                 'product' => $this->serializeProduct($tool),
@@ -87,7 +89,8 @@ final class PartnerWizardConfigService
                 'title' => $package->getTitle(),
                 'description' => $package->getDescription(),
                 'requiredStatus' => $package->getRequiredStatus(),
-                'features' => $package->getFeatures(),
+                'features' => $package->getFeatureTitles(),
+                'featureItems' => $this->serializeFeatureItems($package),
                 'ctaLabel' => $package->getCtaLabel(),
             ], $packages),
             'steps' => $this->serializeSteps($client),
@@ -151,6 +154,13 @@ final class PartnerWizardConfigService
                 fn (ToolManufacturer $toolManufacturer) => $this->serializeCurrentToolOption($toolManufacturer),
                 $client->getEnabledCurrentTools()->toArray()
             ),
+            'service' => array_map(
+                fn (PartnerWizardService $service) => $this->serializeService($service),
+                array_values(array_filter(
+                    $client->getEnabledServices()->toArray(),
+                    static fn (PartnerWizardService $service): bool => $service->isActive()
+                ))
+            ),
             default => array_map(
                 fn (PartnerWizardQuestionOption $option) => $this->serializeQuestionOption($option),
                 array_values(array_filter(
@@ -176,6 +186,24 @@ final class PartnerWizardConfigService
             'icon' => $iconUrl,
             'imageUrl' => $iconUrl,
             'numericValue' => $option->getNumericValue(),
+        ];
+    }
+
+    private function serializeService(PartnerWizardService $service): array
+    {
+        $iconUrl = $service->getMediaAsset() instanceof MediaAsset
+            ? $this->publicAssetUrl($service->getMediaAsset()->getFilePath())
+            : $this->publicAssetUrl($service->getIcon());
+
+        return [
+            // Leistungen werden zentral in EasyAdmin gepflegt (Partner Wizard → Leistungen),
+            // daher kein "optionId" (kein Inline-Bearbeiten pro Client).
+            'value' => $service->getServiceKey(),
+            'title' => $service->getTitle(),
+            'text' => $service->getText(),
+            'id' => $service->getId(),
+            'icon' => $iconUrl,
+            'imageUrl' => $iconUrl,
         ];
     }
 
@@ -295,5 +323,36 @@ final class PartnerWizardConfigService
         }
 
         return 'data:image/svg+xml;base64,' . base64_encode($svg);
+    }
+
+    /**
+     * @return list<array{title: string, icon: ?string}>
+     */
+    private function serializeFeatureItems(?PartnerWizardPackage $package): array
+    {
+        if (!$package instanceof PartnerWizardPackage) {
+            return [];
+        }
+
+        return array_map(fn (PartnerWizardFeature $feature): array => [
+            'title' => $feature->getTitle(),
+            'icon' => $this->featureIconUrl($feature),
+        ], $package->getActiveFeatures());
+    }
+
+    private function featureIconUrl(PartnerWizardFeature $feature): ?string
+    {
+        $path = trim((string) ($feature->getMediaAsset()?->getFilePath() ?? $feature->getIcon() ?? ''));
+        if ('' === $path) {
+            return null;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, 'data:')) {
+            return $path;
+        }
+
+        $request = $this->requestStack->getCurrentRequest();
+        $baseUrl = null !== $request ? $request->getSchemeAndHttpHost() : '';
+
+        return rtrim($baseUrl, '/') . '/' . ltrim($path, '/');
     }
 }

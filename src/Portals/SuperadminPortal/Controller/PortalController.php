@@ -22,7 +22,7 @@ final class PortalController extends AbstractController
         return $this->renderPortalHost($request, $portalRuntimeResolver, $bootstrapBuilder);
     }
 
-    #[Route('/{reactRoute}', name: 'superadmin_portal_app', requirements: ['reactRoute' => '(?!(?:_portal-react|vehicle-api|operations-api|api)).+'], methods: ['GET'])]
+    #[Route('/{reactRoute}', name: 'superadmin_portal_app', requirements: ['reactRoute' => '(?!(?:_portal-react|vehicle-api|operations-api|api|form(?:/|$))).+'], methods: ['GET'])]
     public function app(
         Request $request,
         PortalRuntimeResolver $portalRuntimeResolver,

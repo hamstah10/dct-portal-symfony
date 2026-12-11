@@ -1,0 +1,77 @@
+[
+  {
+    "id": 6012,
+    "slug": "case",
+    "name": "Case"
+  },
+  {
+    "id": 7641,
+    "slug": "caterpillar",
+    "name": "Caterpillar"
+  },
+  {
+    "id": 6027,
+    "slug": "challenger",
+    "name": "Challenger"
+  },
+  {
+    "id": 6032,
+    "slug": "claas",
+    "name": "Claas"
+  },
+  {
+    "id": 6049,
+    "slug": "deutz",
+    "name": "Deutz"
+  },
+  {
+    "id": 6077,
+    "slug": "fendt",
+    "name": "Fendt"
+  },
+  {
+    "id": 6086,
+    "slug": "jcb",
+    "name": "JCB"
+  },
+  {
+    "id": 6091,
+    "slug": "john-deere",
+    "name": "John Deere"
+  },
+  {
+    "id": 7673,
+    "slug": "kubota",
+    "name": "Kubota"
+  },
+  {
+    "id": 6147,
+    "slug": "massey-ferguson",
+    "name": "Massey Ferguson"
+  },
+  {
+    "id": 6224,
+    "slug": "mccormick",
+    "name": "McCormick"
+  },
+  {
+    "id": 6242,
+    "slug": "new-holland",
+    "name": "New Holland"
+  },
+  {
+    "id": 6295,
+    "slug": "same",
+    "name": "SAME"
+  },
+  {
+    "id": 6331,
+    "slug": "steyr",
+    "name": "Steyr"
+  },
+  {
+    "id": 6366,
+    "slug": "valtra",
+    "name": "Valtra"
+  }
+]

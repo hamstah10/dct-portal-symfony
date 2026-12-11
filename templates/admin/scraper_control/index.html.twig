@@ -58,19 +58,29 @@
                         <select name="spider" id="spider-select" class="form-select">
                             <option value="olsx_brands_spider" {{ formData.spider == 'olsx_brands_spider' ? 'selected' : '' }}>olsx_brands_spider (OLSX)</option>
                             <option value="truck_chiptuningfiles" {{ formData.spider == 'truck_chiptuningfiles' ? 'selected' : '' }}>truck_chiptuningfiles</option>
+                            <option value="sedox_catalogue" {{ formData.spider == 'sedox_catalogue' ? 'selected' : '' }}>sedox_catalogue (Sedox Performance)</option>
+                            <option value="tuning_datenbank" {{ formData.spider == 'tuning_datenbank' ? 'selected' : '' }}>tuning_datenbank (Tuning Datenbank)</option>
+                            <option value="swiftec_modules_spider" {{ formData.spider == 'swiftec_modules_spider' ? 'selected' : '' }}>swiftec_modules_spider (Swiftec Module)</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-4">
+                    <div class="col-12 col-md-8 fields-swiftec" style="display:none;">
+                        <div class="form-text mt-md-4">
+                            Holt alle Module von swiftec.pt mit den unterstützten Steuergeräten je Marke (keine Fahrzeugdaten, kein Typ).
+                            Ergebnis: <code>swiftec_modules_&lt;Zeitstempel&gt;.json</code> im Scraper-Verzeichnis, Import der Hinweise per
+                            <code>app:vehicle-data:import-swiftec-module-hints &lt;Datei&gt;</code>.
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4 fields-type">
                         <label class="form-label">Type</label>
-                        <select name="type" class="form-select">
+                        <select name="type" id="type-select" class="form-select">
                             {% for item in ['car', 'truck', 'moto', 'atv', 'agricultural', 'boat', 'jetski'] %}
-                                <option value="{{ item }}" {{ formData.type == item ? 'selected' : '' }}>{{ item }}</option>
+                                <option value="{{ item }}" data-sedox="{{ item in ['car', 'truck', 'moto', 'agricultural', 'boat'] ? '1' : '0' }}" data-td="{{ item in ['car', 'truck', 'moto', 'agricultural'] ? '1' : '0' }}" {{ formData.type == item ? 'selected' : '' }}>{{ item }}</option>
                             {% endfor %}
                         </select>
                     </div>
 
                     {# OLSX-spezifische Felder #}
-                    <div class="col-12 col-md-4 fields-olsx">
+                    <div class="col-12 col-md-4 fields-olsx fields-sedox">
                         <label class="form-label">Limit Brands</label>
                         <input type="number" min="1" name="limit_brands" value="{{ formData.limit_brands }}" class="form-control" placeholder="z. B. 10">
                     </div>
@@ -90,6 +100,62 @@
                         <div class="form-check">
                             <input class="form-check-input" type="checkbox" value="1" id="brands_only" name="brands_only" {{ formData.brands_only ? 'checked' : '' }}>
                             <label class="form-check-label" for="brands_only">Nur Brands crawlen</label>
+                        </div>
+                    </div>
+
+                    {# sedox_catalogue-spezifische Felder #}
+                    <div class="col-12 col-md-4 fields-sedox" style="display:none;">
+                        <label class="form-label" for="sedox-mode">Modus</label>
+                        <select name="sedox_mode" id="sedox-mode" class="form-select">
+                            <option value="scrape" {{ formData.sedox_mode == 'scrape' ? 'selected' : '' }}>Scrapen (je Marke eine JSON-Datei)</option>
+                            <option value="brands:fetch" {{ formData.sedox_mode == 'brands:fetch' ? 'selected' : '' }}>Markenliste des Typs holen</option>
+                        </select>
+                        <div class="form-text">Die Markenliste füllt die Auswahl unten; sie wird je Typ einmal geholt.</div>
+                    </div>
+                    <div class="col-12 col-md-4 fields-sedox fields-sedox-scrape" style="display:none;">
+                        <label class="form-label" for="sedox-brand">Marke</label>
+                        <input type="text" name="sedox_brand" id="sedox-brand" value="{{ formData.sedox_brand }}" list="sedox-brand-list" class="form-control" placeholder="leer = alle Marken, z. B. audi oder audi,bmw" autocomplete="off">
+                        <datalist id="sedox-brand-list"></datalist>
+                        <div class="form-text" id="sedox-brand-hint"></div>
+                    </div>
+                    <div class="col-12 col-md-4 fields-sedox fields-sedox-scrape" style="display:none;">
+                        <label class="form-label" for="sedox-model">Modell</label>
+                        <input type="text" name="sedox_model" id="sedox-model" value="{{ formData.sedox_model }}" class="form-control" placeholder="leer = alle, z. B. a3,a4">
+                        <div class="form-text">Name oder Slug, auch der Anfang (z. B. „rs“).</div>
+                    </div>
+                    <div class="col-12 col-md-4 fields-sedox fields-sedox-scrape" style="display:none;">
+                        <label class="form-label" for="sedox-generation">Generation</label>
+                        <input type="text" name="sedox_generation" id="sedox-generation" value="{{ formData.sedox_generation }}" class="form-control" placeholder="leer = alle, z. B. 8y">
+                    </div>
+                    <div class="col-12 col-md-4 fields-sedox fields-sedox-scrape" style="display:none;">
+                        <label class="form-label" for="sedox-limit-engines">Max. Motoren je Marke</label>
+                        <input type="number" min="1" name="sedox_limit_engines" id="sedox-limit-engines" value="{{ formData.sedox_limit_engines }}" class="form-control" placeholder="leer = alle (zum Testen klein halten)">
+                    </div>
+                    <div class="col-12 col-md-4 fields-sedox" style="display:none;">
+                        <div class="form-check mt-4">
+                            <input class="form-check-input" type="checkbox" name="sedox_flaresolverr" id="sedox-flaresolverr" value="1" {{ formData.sedox_flaresolverr ? 'checked' : '' }}>
+                            <label class="form-check-label" for="sedox-flaresolverr">Über FlareSolverr (Proxy) abrufen</label>
+                        </div>
+                    </div>
+
+                    {# tuning_datenbank-spezifische Felder #}
+                    <div class="col-12 col-md-4 fields-td" style="display:none;">
+                        <label class="form-label" for="td-manufacturer">Hersteller</label>
+                        <input type="text" name="td_manufacturer" id="td-manufacturer" value="{{ formData.td_manufacturer }}" class="form-control" placeholder="leer = alle, z. B. Audi">
+                        <div class="form-text">Name wie in der Tuning Datenbank (ohne Groß-/Kleinschreibung).</div>
+                    </div>
+                    <div class="col-12 col-md-8 fields-td" style="display:none;">
+                        <div class="form-check mt-md-4">
+                            <input class="form-check-input" type="checkbox" name="td_with_dyno" id="td-with-dyno" value="1" {{ formData.td_with_dyno ? 'checked' : '' }}>
+                            <label class="form-check-label" for="td-with-dyno">Dyno-Kurven mitladen</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="td_force" id="td-force" value="1" {{ formData.td_force ? 'checked' : '' }}>
+                            <label class="form-check-label" for="td-force">Vorhandene Marken neu scrapen (sonst werden fertige Marken übersprungen)</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="td_dyno_only" id="td-dyno-only" value="1" {{ formData.td_dyno_only ? 'checked' : '' }}>
+                            <label class="form-check-label" for="td-dyno-only">Nur fehlende Dyno-Kurven in vorhandenen Dateien nachladen (alle Typen)</label>
                         </div>
                     </div>
 
@@ -204,6 +270,12 @@
                                 <td>
                                     {% if run.jsonPath %}
                                         <button class="btn btn-sm btn-outline-primary" type="button" data-run-preview="{{ run.id }}">Vorschau</button>
+                                        {% if run.spider == 'swiftec_modules_spider' and run.success %}
+                                            <form method="post" action="{{ path('admin_scraper_control_swiftec_import', { id: run.id }) }}" onsubmit="return confirm('ECU-Optionen-Hinweise aus dieser Swiftec-Datei importieren? Vorhandene Hinweise werden aktualisiert.');" class="d-inline">
+                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token('admin_scraper_control_swiftec_import') }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-success">Hinweise importieren</button>
+                                            </form>
+                                        {% endif %}
                                     {% else %}
                                         <span class="text-muted">-</span>
                                     {% endif %}
@@ -230,13 +302,59 @@
             const spiderSelect = document.getElementById('spider-select');
             const olsxFields = document.querySelectorAll('.fields-olsx');
             const truckFields = document.querySelectorAll('.fields-truck');
+            const sedoxFields = document.querySelectorAll('.fields-sedox');
+            const sedoxScrapeFields = document.querySelectorAll('.fields-sedox-scrape');
+            const tdFields = document.querySelectorAll('.fields-td');
+            const swiftecFields = document.querySelectorAll('.fields-swiftec');
+            const typeFields = document.querySelectorAll('.fields-type');
+            const typeSelect = document.getElementById('type-select');
+            const sedoxMode = document.getElementById('sedox-mode');
+            const sedoxBrandList = document.getElementById('sedox-brand-list');
+            const sedoxBrandHint = document.getElementById('sedox-brand-hint');
+            const sedoxBrands = {{ sedoxBrands|json_encode(15)|raw }};
 
-            function updateSpiderFields() {
-                const isTruck = spiderSelect.value === 'truck_chiptuningfiles';
-                olsxFields.forEach(el => el.style.display = isTruck ? 'none' : '');
-                truckFields.forEach(el => el.style.display = isTruck ? '' : 'none');
+            function updateSedoxBrands() {
+                const brands = sedoxBrands[typeSelect.value] || [];
+                sedoxBrandList.innerHTML = '';
+                brands.forEach(brand => {
+                    const option = document.createElement('option');
+                    option.value = brand.slug;
+                    option.label = brand.name;
+                    sedoxBrandList.appendChild(option);
+                });
+                sedoxBrandHint.textContent = brands.length
+                    ? brands.length + ' Marken bekannt (Slug eingeben oder aus der Liste wählen).'
+                    : 'Noch keine Markenliste für diesen Typ: zuerst Modus „Markenliste des Typs holen“ starten.';
             }
 
+            function updateSpiderFields() {
+                const spider = spiderSelect.value;
+                const isTruck = spider === 'truck_chiptuningfiles';
+                const isSedox = spider === 'sedox_catalogue';
+                const isTd = spider === 'tuning_datenbank';
+                const isSwiftec = spider === 'swiftec_modules_spider';
+                tdFields.forEach(el => el.style.display = isTd ? '' : 'none');
+                swiftecFields.forEach(el => el.style.display = isSwiftec ? '' : 'none');
+                typeFields.forEach(el => el.style.display = isSwiftec ? 'none' : '');
+                olsxFields.forEach(el => el.style.display = spider === 'olsx_brands_spider' ? '' : 'none');
+                truckFields.forEach(el => el.style.display = isTruck ? '' : 'none');
+                // "Limit Brands" gehoert zu OLSX und Sedox; die andere Gruppe darf es nicht ausblenden.
+                sedoxFields.forEach(el => el.style.display = isSedox || (el.classList.contains('fields-olsx') && spider === 'olsx_brands_spider') ? '' : 'none');
+                sedoxScrapeFields.forEach(el => el.style.display = isSedox && sedoxMode.value === 'scrape' ? '' : 'none');
+                // Der Sedox-Katalog kennt kein ATV und kein Jetski; die Tuning Datenbank nur car, truck, moto, agricultural.
+                Array.from(typeSelect.options).forEach(option => {
+                    option.hidden = (isSedox && option.dataset.sedox === '0') || (isTd && option.dataset.td === '0');
+                });
+                if ((isSedox && typeSelect.selectedOptions[0]?.dataset.sedox === '0') || (isTd && typeSelect.selectedOptions[0]?.dataset.td === '0')) {
+                    typeSelect.value = 'car';
+                }
+                if (isSedox) {
+                    updateSedoxBrands();
+                }
+            }
+
+            typeSelect.addEventListener('change', updateSpiderFields);
+            sedoxMode.addEventListener('change', updateSpiderFields);
             spiderSelect.addEventListener('change', updateSpiderFields);
             updateSpiderFields();
 

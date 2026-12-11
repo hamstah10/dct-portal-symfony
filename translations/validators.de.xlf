@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
-  <file source-language="en" target-language="de" datatype="plaintext" original="file.ext">
+  <file source-language="de" target-language="de" datatype="plaintext" original="file.ext">
     <header>
       <tool tool-id="symfony" tool-name="Symfony"/>
     </header>
@@ -692,6 +692,10 @@
       <trans-unit id="Ov2pibs" resname="Diese E-Mail ist bereits vergeben.">
         <source>Diese E-Mail ist bereits vergeben.</source>
         <target>__Diese E-Mail ist bereits vergeben.</target>
+      </trans-unit>
+      <trans-unit id="b300a8A" resname="Bitte eine gueltige Hex-Farbe angeben, z. B. #d53b2a.">
+        <source>Bitte eine gueltige Hex-Farbe angeben, z. B. #d53b2a.</source>
+        <target>__Bitte eine gueltige Hex-Farbe angeben, z. B. #d53b2a.</target>
       </trans-unit>
     </body>
   </file>

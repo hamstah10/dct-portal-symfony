@@ -5,3 +5,14 @@ framework:
                 base_uri: 'https://api.openai.com'
                 timeout: 180
                 max_duration: 900
+            # Stage-2+-Hardwareabfragen im Batch-Job laufen mit Tools und langen Antworten; der Standard-Idle-Timeout (~60 s) reicht dafür nicht.
+            ai.anthropic_http_client:
+                base_uri: 'https://api.anthropic.com'
+                timeout: 300
+                max_duration: 1200
+            # Meilisearch wird beim Speichern jeder Entität synchron indiziert (MeilisearchFaultTolerantSubscriber).
+            # Ohne eigenes Limit kann eine abgerissene Verbindung einen Import samt offener DB-Transaktion endlos blockieren.
+            meilisearch.scoped_http_client:
+                base_uri: '%env(MEILISEARCH_URL)%'
+                timeout: 15
+                max_duration: 60

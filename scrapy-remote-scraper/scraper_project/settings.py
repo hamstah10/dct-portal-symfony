@@ -34,6 +34,7 @@ ITEM_PIPELINES = {
 DOWNLOADER_MIDDLEWARES = {
     "scraper_project.middlewares.RotateUserAgentMiddleware": 400,
     "scraper_project.middlewares.RotateProxyMiddleware": 410,
+    "scraper_project.middlewares.FlareSolverrMiddleware": 420,
 }
 
 UA_ROTATION_ENABLED = get_bool("UA_ROTATION_ENABLED", False)
@@ -41,6 +42,10 @@ USER_AGENT_LIST = get_list("USER_AGENTS", separator="||", default=[])
 
 PROXY_ROTATION_ENABLED = get_bool("PROXY_ROTATION_ENABLED", False)
 PROXY_LIST = get_list("PROXY_LIST", separator="||", default=[])
+
+FLARESOLVERR_URL = os.getenv("FLARESOLVERR_URL", "")
+FLARESOLVERR_ENABLED = get_bool("FLARESOLVERR_ENABLED", False)
+FLARESOLVERR_TIMEOUT_MS = get_int("FLARESOLVERR_TIMEOUT_MS", 60000)
 
 API_POST_ENABLED = get_bool("API_POST_ENABLED", False)
 API_POST_URL = os.getenv("API_POST_URL", "")

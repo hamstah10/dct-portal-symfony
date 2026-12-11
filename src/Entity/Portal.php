@@ -65,6 +65,7 @@ class Portal
     public const MODULE_OPS_DSG = 'ops_dsg';
     public const MODULE_OPS_SEARCH = 'ops_search';
     public const MODULE_OPS_CONTACT = 'ops_contact';
+    private const MODULE_OPS_VISIBILITY_CONFIGURED = 'ops_visibility_configured';
 
     #[ORM\Id]
     #[ORM\GeneratedValue]
@@ -540,7 +541,33 @@ class Portal
      */
     public function getEnabledModules(): array
     {
-        return $this->enabledModules;
+        $modules = array_values(array_diff($this->enabledModules, [self::MODULE_OPS_VISIBILITY_CONFIGURED]));
+        if ($this->portalType !== self::TYPE_SUPERADMIN_PORTAL || in_array(self::MODULE_OPS_VISIBILITY_CONFIGURED, $this->enabledModules, true)) {
+            return $modules;
+        }
+
+        $legacyMainModules = [
+            self::MODULE_OPS_OVERVIEW, self::MODULE_OPS_ORDERS, self::MODULE_OPS_VEHICLES,
+            self::MODULE_OPS_SEARCH, self::MODULE_OPS_CUSTOMERS, self::MODULE_OPS_CONTACT,
+            self::MODULE_OPS_INSTALLATION, self::MODULE_OPS_DSG,
+        ];
+        if (!array_intersect($modules, array_merge($legacyMainModules, [self::MODULE_OPS_TICKETS, self::MODULE_OPS_EMAIL, self::MODULE_OPS_CALENDAR]))) {
+            $modules = array_merge($modules, $legacyMainModules);
+        }
+
+        return array_values(array_unique(array_merge($modules, [
+            self::MODULE_OPS_TICKETS, self::MODULE_OPS_EMAIL, self::MODULE_OPS_CALENDAR,
+            self::MODULE_OPS_BATCH_JOBS,
+            'ops_typebots', 'ops_newsletter', 'ops_forms',
+            'ops_search_vehicle', 'ops_search_ecu', 'ops_search_brand', 'ops_search_assistant',
+            'ops_scraper', 'ops_settings', 'ops_more', 'ops_settings_master', 'ops_settings_database', 'ops_settings_layout_group', 'ops_settings_stage', 'ops_settings_dyno',
+            'ops_settings_quality', 'ops_settings_inventory', 'ops_settings_layout', 'ops_settings_whats_new',
+            'ops_gearbox_vag', 'ops_gearbox_mercedes', 'ops_gearbox_bmw', 'ops_gearbox_ford',
+            'ops_master_types', 'ops_master_hints', 'ops_master_tools_group', 'ops_master_gearbox_group', 'ops_master_tool_manufacturers', 'ops_master_tools',
+            'ops_master_tool_methods', 'ops_master_dtc', 'ops_master_gearbox_stages', 'ops_master_gearbox_options',
+            'ops_projects', 'ops_tuning_domains', 'ops_knowledge', 'ops_formulas_group', 'ops_games_group', 'ops_formulas', 'ops_performance_formulas',
+            'ops_memory', 'ops_curve_game',
+        ])));
     }
 
     /**
@@ -553,7 +580,11 @@ class Portal
             $enabledModules
         ))));
 
-        $this->enabledModules = $enabledModules;
+        if ($this->portalType === self::TYPE_SUPERADMIN_PORTAL) {
+            $enabledModules[] = self::MODULE_OPS_VISIBILITY_CONFIGURED;
+        }
+
+        $this->enabledModules = array_values(array_unique($enabledModules));
 
         return $this;
     }
@@ -713,15 +744,57 @@ class Portal
             'Operations / Übersicht' => self::MODULE_OPS_OVERVIEW,
             'Operations / Aufträge' => self::MODULE_OPS_ORDERS,
             'Operations / Chiptuning' => self::MODULE_OPS_VEHICLES,
-            'Operations / Batch-Jobs' => self::MODULE_OPS_BATCH_JOBS,
+            'Operations / Einstellungen / Batch-Jobs' => self::MODULE_OPS_BATCH_JOBS,
             'Operations / Kunden' => self::MODULE_OPS_CUSTOMERS,
-            'Operations / Tickets' => self::MODULE_OPS_TICKETS,
-            'Operations / E-Mail' => self::MODULE_OPS_EMAIL,
-            'Operations / Kalender' => self::MODULE_OPS_CALENDAR,
+            'Operations / Kontakt / Tickets' => self::MODULE_OPS_TICKETS,
+            'Operations / Kontakt / E-Mail' => self::MODULE_OPS_EMAIL,
+            'Operations / Kontakt / Kalender' => self::MODULE_OPS_CALENDAR,
             'Operations / Installation' => self::MODULE_OPS_INSTALLATION,
             'Operations / Getriebe' => self::MODULE_OPS_DSG,
             'Operations / Suche' => self::MODULE_OPS_SEARCH,
             'Operations / Kontakt' => self::MODULE_OPS_CONTACT,
+            'Operations / Kontakt / Typebots' => 'ops_typebots',
+            'Operations / Kontakt / Newsletter' => 'ops_newsletter',
+            'Operations / Kontakt / Formulare' => 'ops_forms',
+            'Operations / Suche / Fahrzeugsuche' => 'ops_search_vehicle',
+            'Operations / Suche / ECU/TCU-Suche' => 'ops_search_ecu',
+            'Operations / Suche / Markenwissen' => 'ops_search_brand',
+            'Operations / Suche / Marken-Assistent' => 'ops_search_assistant',
+            'Operations / Scraper-Daten' => 'ops_scraper',
+            'Operations / Einstellungen' => 'ops_settings',
+            'Operations / Weitere Bereiche' => 'ops_more',
+            'Operations / Einstellungen / Stammdaten' => 'ops_settings_master',
+            'Operations / Einstellungen / Datenbank' => 'ops_settings_database',
+            'Operations / Einstellungen / Layout' => 'ops_settings_layout_group',
+            'Operations / Einstellungen / Datenbank / Stage-Prüfung' => 'ops_settings_stage',
+            'Operations / Einstellungen / Datenbank / Dyno' => 'ops_settings_dyno',
+            'Operations / Einstellungen / Datenbank / Datenqualität' => 'ops_settings_quality',
+            'Operations / Einstellungen / Datenbank / Datenbestände' => 'ops_settings_inventory',
+            'Operations / Einstellungen / Layout / Darstellung' => 'ops_settings_layout',
+            'Operations / Einstellungen / Layout / Was ist neu?' => 'ops_settings_whats_new',
+            'Operations / Weitere Bereiche / Projekte' => 'ops_projects',
+            'Operations / Weitere Bereiche / Tuning-Domains' => 'ops_tuning_domains',
+            'Operations / Weitere Bereiche / Wissensdatenbank' => 'ops_knowledge',
+            'Operations / Weitere Bereiche / Formeln' => 'ops_formulas_group',
+            'Operations / Weitere Bereiche / Formeln / Wenn-Dann-Regeln' => 'ops_formulas',
+            'Operations / Weitere Bereiche / Formeln / Leistungsformeln' => 'ops_performance_formulas',
+            'Operations / Weitere Bereiche / Spiele' => 'ops_games_group',
+            'Operations / Weitere Bereiche / Spiele / Auto Memory' => 'ops_memory',
+            'Operations / Weitere Bereiche / Spiele / Kurven Krawall' => 'ops_curve_game',
+            'Operations / Getriebe / VAG' => 'ops_gearbox_vag',
+            'Operations / Getriebe / Mercedes' => 'ops_gearbox_mercedes',
+            'Operations / Getriebe / BMW' => 'ops_gearbox_bmw',
+            'Operations / Getriebe / Ford' => 'ops_gearbox_ford',
+            'Operations / Einstellungen / Stammdaten / Typen und Marken' => 'ops_master_types',
+            'Operations / Einstellungen / Stammdaten / Einbauhinweise' => 'ops_master_hints',
+            'Operations / Einstellungen / Stammdaten / Tools' => 'ops_master_tools_group',
+            'Operations / Einstellungen / Stammdaten / Tools / Hersteller' => 'ops_master_tool_manufacturers',
+            'Operations / Einstellungen / Stammdaten / Tools / Tools' => 'ops_master_tools',
+            'Operations / Einstellungen / Stammdaten / Tools / Methoden' => 'ops_master_tool_methods',
+            'Operations / Einstellungen / Stammdaten / Getriebe' => 'ops_master_gearbox_group',
+            'Operations / Einstellungen / Stammdaten / Getriebe / DTC-Codes' => 'ops_master_dtc',
+            'Operations / Einstellungen / Stammdaten / Getriebe / Stufen' => 'ops_master_gearbox_stages',
+            'Operations / Einstellungen / Stammdaten / Getriebe / Optionen' => 'ops_master_gearbox_options',
         ];
     }
 

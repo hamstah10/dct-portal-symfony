@@ -1169,6 +1169,24 @@ tfd-partner-wizard {
   border-radius: 999px;
 }
 
+.tfdWizard__extrasPanel li.tfdWizard__extra--icon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+}
+
+.tfdWizard__extrasPanel li.tfdWizard__extra--icon::before {
+  display: none;
+}
+
+.tfdWizard__extraIcon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  object-fit: contain;
+}
+
 /* Notice */
 
 .tfdWizard__notice {
@@ -2169,6 +2187,41 @@ tfd-partner-wizard {
   background: rgba(245, 158, 11, 0.12);
 }
 
+.tfdWizard--editing .tfdEdit__plain--pending {
+  box-shadow: inset 0 -2px 0 var(--edit-pending);
+}
+
+.tfdWizard--editing .tfdEdit__text.tfdEdit__pencil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  vertical-align: middle;
+  cursor: pointer;
+  border-radius: 999px;
+  outline: none;
+  background: var(--edit);
+  color: #fff;
+  flex: 0 0 auto;
+}
+
+.tfdWizard--editing .tfdEdit__text.tfdEdit__pencil--pending,
+.tfdWizard--editing .tfdEdit__text--pending.tfdEdit__pencil {
+  background: var(--edit-pending);
+}
+
+.tfdWizard--editing .tfdEdit__pencil svg {
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .tfdEdit__empty {
   font-style: italic;
   opacity: 0.6;
@@ -2525,4 +2578,82 @@ tfd-partner-wizard {
 
 .tfdEdit__check input {
   width: auto;
+}
+
+/* Formatierte Beschreibungstexte (Antwortoptionen/Leistungen) */
+.tfdRich p {
+  margin: 0;
+}
+
+.tfdRich p + p,
+.tfdRich p + ul,
+.tfdRich p + ol,
+.tfdRich ul + p,
+.tfdRich ol + p {
+  margin-top: 0.4em;
+}
+
+.tfdRich ul,
+.tfdRich ol {
+  margin: 0;
+  padding-left: 1.2em;
+  text-align: left;
+}
+
+.tfdRich li + li {
+  margin-top: 0.15em;
+}
+
+.tfdWizard__optionText .tfdRich {
+  display: block;
+}
+
+/* WYSIWYG-Editor im Bearbeitungsdialog */
+.tfdEdit__rich {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+
+.tfdEdit__rich:focus-within {
+  outline: 2px solid var(--edit);
+  outline-offset: 0;
+}
+
+.tfdEdit__richToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--surface);
+}
+
+.tfdEdit__dialog .tfdEdit__richToolbar button {
+  min-width: 34px;
+  min-height: 30px;
+  padding: 0 8px;
+}
+
+.tfdEdit__dialog .tfdEdit__richToolbar button.active {
+  border-color: var(--edit);
+  background: var(--edit-soft);
+  color: var(--edit);
+}
+
+.tfdEdit__richIcon--bold { font-weight: 800; }
+.tfdEdit__richIcon--italic { font-style: italic; font-family: Georgia, serif; }
+.tfdEdit__richIcon--underline { text-decoration: underline; }
+
+.tfdEdit__richArea {
+  min-height: 220px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  color: var(--text);
+  font: 400 15px/1.45 var(--font-sans);
+  outline: none;
 }

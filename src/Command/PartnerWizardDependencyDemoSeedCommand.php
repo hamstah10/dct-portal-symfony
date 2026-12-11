@@ -10,6 +10,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardClient;
+use Tfd\PartnerWizardBundle\Service\PartnerWizardServiceCatalog;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardQuestion;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardQuestionOption;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardStep;
@@ -22,6 +23,7 @@ final class PartnerWizardDependencyDemoSeedCommand extends Command
 {
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
+        private readonly PartnerWizardServiceCatalog $serviceCatalog,
     ) {
         parent::__construct();
     }
@@ -51,7 +53,7 @@ final class PartnerWizardDependencyDemoSeedCommand extends Command
             ->setTheme('dark')
             ->setToolRequired(false)
             ->setDefaultVehiclePrice(0)
-            ->setEnabledServices(['stage1', 'stage2', 'eco', 'dsg', 'diagnose'])
+            ->setEnabledServices($this->serviceCatalog->resolve(['stage1', 'stage2', 'eco', 'dsg', 'diagnose']))
             ->setPrivacyNotice('Mit dem Absenden erklärst du dich einverstanden, dass wir deine Angaben zur Bearbeitung der Anfrage speichern und dich kontaktieren.')
             ->setToolDisclaimer('')
             ->setSendNotificationEmail(false)

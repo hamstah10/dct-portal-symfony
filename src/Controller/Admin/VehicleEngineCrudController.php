@@ -23,6 +23,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IdField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\NumberField;
+use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 use EasyCorp\Bundle\EasyAdminBundle\Router\AdminUrlGenerator;
 use Symfony\UX\Dropzone\Form\DropzoneType;
@@ -97,6 +98,7 @@ final class VehicleEngineCrudController extends AbstractCrudController
             ->setPerformanceBrand($source->getPerformanceBrand())
             ->setName($source->getName())
             ->setImage($source->getImage())
+            ->setImages($source->getImages())
             ->setGlbModel($source->getGlbModel())
             ->setImageMediaAsset($source->getImageMediaAsset())
             ->setGlbMediaAsset($source->getGlbMediaAsset())
@@ -217,6 +219,22 @@ final class VehicleEngineCrudController extends AbstractCrudController
                     'required' => false,
                     'attr' => ['accept' => 'image/*'],
                 ]),
+            Field::new('uploadedImages', 'Weitere Bilder hochladen')
+                ->onlyOnForms()
+                ->setFormType(DropzoneType::class)
+                ->setFormTypeOptions([
+                    'multiple' => true,
+                    'required' => false,
+                    'attr' => ['accept' => 'image/*'],
+                ]),
+            TextareaField::new('images', 'Weitere Bilder (Pfade)')
+                ->onlyOnForms()
+                ->setHelp('Ein Pfad pro Zeile. Neue Uploads werden angehängt; Zeilen löschen entfernt das Bild aus dem Motor.'),
+            TextField::new('images', 'Weitere Bilder')
+                ->hideOnForm()
+                ->hideOnIndex()
+                ->renderAsHtml()
+                ->formatValue(fn (?string $value): string => $this->renderMultipleImagePreview($value)),
             AssociationField::new('imageMediaAsset', 'Bild (Media Manager)')
                 ->renderAsNativeWidget()
                 ->setRequired(false)
@@ -421,6 +439,12 @@ final class VehicleEngineCrudController extends AbstractCrudController
             }
             $entityInstance->setUploadedImage(null);
 
+            $extraImages = $this->storeMultipleUploads($entityInstance->getUploadedImages(), 'uploads/vehicle-engine');
+            if ([] !== $extraImages) {
+                $entityInstance->setImageList(array_values(array_unique(array_merge($entityInstance->getImageList(), $extraImages))));
+            }
+            $entityInstance->setUploadedImages([]);
+
             $glbPath = $this->storeSingleUpload($entityInstance->getUploadedGlbModel(), 'uploads/vehicle-engine-glb');
             if (null !== $glbPath) {
                 $entityInstance->setGlbModel($glbPath);
@@ -443,6 +467,12 @@ final class VehicleEngineCrudController extends AbstractCrudController
                 $entityInstance->setImageMediaAsset(null);
             }
             $entityInstance->setUploadedImage(null);
+
+            $extraImages = $this->storeMultipleUploads($entityInstance->getUploadedImages(), 'uploads/vehicle-engine');
+            if ([] !== $extraImages) {
+                $entityInstance->setImageList(array_values(array_unique(array_merge($entityInstance->getImageList(), $extraImages))));
+            }
+            $entityInstance->setUploadedImages([]);
 
             $glbPath = $this->storeSingleUpload($entityInstance->getUploadedGlbModel(), 'uploads/vehicle-engine-glb');
             if (null !== $glbPath) {

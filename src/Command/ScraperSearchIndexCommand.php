@@ -121,6 +121,12 @@ final class ScraperSearchIndexCommand extends Command
                 $result[] = ['truck_chiptuningfiles', basename($dir), $file];
             }
         }
+        // Sedox-Katalog: eine Datei je Marke und Typ (Ordner je Typ)
+        foreach (glob($base . '/sedox_catalogue/*', GLOB_ONLYDIR) ?: [] as $dir) {
+            foreach (glob($dir . '/*.json') ?: [] as $file) {
+                $result[] = ['sedox', basename($dir), $file];
+            }
+        }
         // Tuning Datenbank: eine Datei je Marke und Typ (nur Pkw vorhanden)
         foreach (glob($base . '/tuning_datenbank/car/*.json') ?: [] as $file) {
             $result[] = ['td', 'car', $file];

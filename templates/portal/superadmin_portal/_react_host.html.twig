@@ -18,6 +18,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ title|default('Superadmin Portal') }}</title>
+    {% if analyticsTrackerUrl is defined and analyticsWebsiteId is defined %}
+        <script async defer src="{{ analyticsTrackerUrl }}" data-website-id="{{ analyticsWebsiteId }}"></script>
+    {% endif %}
     <link rel="icon" href="{{ asset('assets/portals/superadmin-portal/favicon.svg') }}" type="image/svg+xml">
     {% if font_families is not empty %}
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -25,6 +28,19 @@
         <link rel="stylesheet" href="https://fonts.googleapis.com/css?family={% for font_name in font_families %}{{ font_name|replace({' ': '+'}) }}:400,500,600,700{% if not loop.last %}|{% endif %}{% endfor %}&display=swap">
     {% endif %}
     <link rel="stylesheet" href="{{ asset('assets/portals/superadmin-portal/react/static/css/main.css') }}?v={{ react_asset_version }}">
+    <script>
+        (function () {
+            try {
+                var r = document.documentElement;
+                var p = localStorage.getItem('ops-palette');
+                var fixed = { graphit: true, navy: true, 'dark-rot': false, lime: false };
+                if (p && p in fixed) {
+                    r.setAttribute('data-palette', p);
+                    r.classList.toggle('light', fixed[p]);
+                }
+            } catch (e) {}
+        })();
+    </script>
     <style>
         html {
             --portal-primary-color: {{ primary_color }};
@@ -60,6 +76,9 @@
     </style>
 </head>
 <body class="min-h-screen bg-background text-foreground" style="background-color: {{ content_background_color }}; color: #ffffff;">
+    {% if telemetryPixelUrl is defined %}
+        <img src="{{ telemetryPixelUrl }}" width="1" height="1" alt="" hidden referrerpolicy="no-referrer">
+    {% endif %}
     <div id="root">
         {% if chiptuningWidgetBootstrap is defined %}
             <div style="min-height: 320px; display: grid; place-items: center; background: #050505; color: #f8fafc; font: 15px/1.5 system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
@@ -102,6 +121,6 @@
             })();
         </script>
     {% endif %}
-    <script src="{{ asset('assets/portals/superadmin-portal/react/static/js/main.js') }}?v={{ react_asset_version }}" defer></script>
+    <script type="module" src="{{ asset('assets/portals/superadmin-portal/react/static/js/main.js') }}?v={{ react_asset_version }}"></script>
 </body>
 </html>

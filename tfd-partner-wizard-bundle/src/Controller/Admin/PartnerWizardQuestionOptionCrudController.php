@@ -13,6 +13,7 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\Field;
 use EasyCorp\Bundle\EasyAdminBundle\Field\IntegerField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextareaField;
 use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
+use Tfd\PartnerWizardBundle\Util\PartnerWizardRichText;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardQuestionOption;
@@ -39,7 +40,10 @@ final class PartnerWizardQuestionOptionCrudController extends AbstractCrudContro
         yield AssociationField::new('question', 'Frage');
         yield TextField::new('value', 'Wert')->setHelp('Interner Wert, z.B. "stage1".');
         yield TextField::new('title', 'Titel');
-        yield TextareaField::new('text', 'Beschreibung')->hideOnIndex();
+        yield TextareaField::new('text', 'Beschreibung')
+            ->hideOnIndex()
+            ->setFormTypeOption('attr', PartnerWizardRichText::editorAttributes())
+            ->setHelp('Formatierung (fett, kursiv, Listen) wird im Wizard übernommen.');
         yield AssociationField::new('mediaAsset', 'Icon (Media Manager)')
             ->renderAsNativeWidget()
             ->hideOnIndex()
@@ -126,6 +130,8 @@ final class PartnerWizardQuestionOptionCrudController extends AbstractCrudContro
             return;
         }
 
+        // Größe vor dem Verschieben lesen – danach existiert die Temp-Datei nicht mehr.
+        $fileSize = $upload->getSize();
         $path = $this->storeSingleUpload($upload, 'uploads/media/partner-wizard-options');
         if (null === $path) {
             return;
@@ -135,7 +141,7 @@ final class PartnerWizardQuestionOptionCrudController extends AbstractCrudContro
         $asset->setName(trim($option->getTitle()) !== '' ? $option->getTitle() . ' Icon' : 'Options-Icon');
         $asset->setFilePath($path);
         $asset->setMimeType(trim((string) $mimeType) !== '' ? trim($mimeType) : null);
-        $asset->setFileSize(is_int($upload->getSize()) ? $upload->getSize() : null);
+        $asset->setFileSize(is_int($fileSize) ? $fileSize : null);
         $asset->setMediaType(MediaAsset::TYPE_IMAGE);
 
         $entityManager->persist($asset);

@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+  <file source-language="de" target-language="de" datatype="plaintext" original="file.ext">
+    <header>
+      <tool tool-id="symfony" tool-name="Symfony"/>
+    </header>
+    <body>
+      <trans-unit id="hm.JYE2" resname="Id">
+        <source>Id</source>
+        <target>ID</target>
+      </trans-unit>
+      <trans-unit id="wbMeKOh" resname="Name">
+        <source>Name</source>
+        <target>Name</target>
+      </trans-unit>
+      <trans-unit id="NMmVjl0" resname="Description">
+        <source>Description</source>
+        <target>Beschreibung</target>
+      </trans-unit>
+      <trans-unit id="JjO6Nuw" resname="Active">
+        <source>Active</source>
+        <target>Aktiv</target>
+      </trans-unit>
+      <trans-unit id="bMJFh5R" resname="Hidden">
+        <source>Hidden</source>
+        <target>Versteckt</target>
+      </trans-unit>
+      <trans-unit id="l9KZflr" resname="Deleted">
+        <source>Deleted</source>
+        <target>Gelöscht</target>
+      </trans-unit>
+      <trans-unit id="VKrWoPi" resname="Image">
+        <source>Image</source>
+        <target>Bild</target>
+      </trans-unit>
+      <trans-unit id="fQdHKPd" resname="Images">
+        <source>Images</source>
+        <target>Bilder</target>
+      </trans-unit>
+      <trans-unit id="p9O9x_E" resname="Icon">
+        <source>Icon</source>
+        <target>Icon</target>
+      </trans-unit>
+      <trans-unit id="8oJeBOq" resname="Logo">
+        <source>Logo</source>
+        <target>Logo</target>
+      </trans-unit>
+      <trans-unit id="DL_wAnF" resname="Type">
+        <source>Type</source>
+        <target>Typ</target>
+      </trans-unit>
+      <trans-unit id="4CMvZd0" resname="Price">
+        <source>Price</source>
+        <target>Preis</target>
+      </trans-unit>
+      <trans-unit id="EHScxOI" resname="Hp">
+        <source>Hp</source>
+        <target>PS</target>
+      </trans-unit>
+      <trans-unit id="r2OcraJ" resname="Nm">
+        <source>Nm</source>
+        <target>NM</target>
+      </trans-unit>
+      <trans-unit id="W46KAai" resname="Ecu">
+        <source>Ecu</source>
+        <target>ECU</target>
+      </trans-unit>
+      <trans-unit id="eZUFCpN" resname="Ecus">
+        <source>Ecus</source>
+        <target>ECUs</target>
+      </trans-unit>
+      <trans-unit id="Pi3Qqur" resname="Ecu Relations">
+        <source>Ecu Relations</source>
+        <target>ECU-Relationen</target>
+      </trans-unit>
+      <trans-unit id="sYMHFGN" resname="Horsepower">
+        <source>Horsepower</source>
+        <target>Leistung</target>
+      </trans-unit>
+      <trans-unit id="iTcmE.A" resname="Torque">
+        <source>Torque</source>
+        <target>Drehmoment</target>
+      </trans-unit>
+      <trans-unit id="pSyYtmt" resname="Fuel">
+        <source>Fuel</source>
+        <target>Kraftstoff</target>
+      </trans-unit>
+      <trans-unit id="Xasb.Pz" resname="Vehicle Type">
+        <source>Vehicle Type</source>
+        <target>Fahrzeugtyp</target>
+      </trans-unit>
+      <trans-unit id="orShp7." resname="Vehicle Brand">
+        <source>Vehicle Brand</source>
+        <target>Marke</target>
+      </trans-unit>
+      <trans-unit id="b6J8Q.p" resname="Vehicle Series">
+        <source>Vehicle Series</source>
+        <target>Baureihe</target>
+      </trans-unit>
+      <trans-unit id="kPtck1l" resname="Vehicle Model">
+        <source>Vehicle Model</source>
+        <target>Modell</target>
+      </trans-unit>
+      <trans-unit id="1FL4k30" resname="Vehicle Engine">
+        <source>Vehicle Engine</source>
+        <target>Motor</target>
+      </trans-unit>
+      <trans-unit id="IEe4265" resname="Glb Model">
+        <source>Glb Model</source>
+        <target>GLB-Modell</target>
+      </trans-unit>
+      <trans-unit id="B.33CBR" resname="Glb File">
+        <source>Glb File</source>
+        <target>GLB-Datei</target>
+      </trans-unit>
+      <trans-unit id="9OwHdXe" resname="Media Display Mode">
+        <source>Media Display Mode</source>
+        <target>Medienanzeige</target>
+      </trans-unit>
+      <trans-unit id="xVSRtK." resname="Sorting">
+        <source>Sorting</source>
+        <target>Sortierung</target>
+      </trans-unit>
+      <trans-unit id="wuRP6Yk" resname="Slug">
+        <source>Slug</source>
+        <target>Slug</target>
+      </trans-unit>
+      <trans-unit id="fv7BFXf" resname="Vmax">
+        <source>Vmax</source>
+        <target>Vmax</target>
+      </trans-unit>
+      <trans-unit id="dra9bji" resname="Displacement">
+        <source>Displacement</source>
+        <target>Hubraum</target>
+      </trans-unit>
+      <trans-unit id="Oqvro9G" resname="Compression">
+        <source>Compression</source>
+        <target>Verdichtung</target>
+      </trans-unit>
+      <trans-unit id="4AddIuj" resname="Bore Stroke">
+        <source>Bore Stroke</source>
+        <target>Bohrung/Hub</target>
+      </trans-unit>
+      <trans-unit id="j1D46nu" resname="Engine Code">
+        <source>Engine Code</source>
+        <target>Motorkennbuchstabe</target>
+      </trans-unit>
+      <trans-unit id="nxRLFp3" resname="Acceleration0100">
+        <source>Acceleration0100</source>
+        <target>0-100 km/h</target>
+      </trans-unit>
+      <trans-unit id="9lHyIQb" resname="Acceleration0200">
+        <source>Acceleration0200</source>
+        <target>0-200 km/h</target>
+      </trans-unit>
+      <trans-unit id="8xMSi7o" resname="Acceleration100200">
+        <source>Acceleration100200</source>
+        <target>100-200 km/h</target>
+      </trans-unit>
+      <trans-unit id="_hzs0a9" resname="Manufacturer">
+        <source>Manufacturer</source>
+        <target>Hersteller</target>
+      </trans-unit>
+      <trans-unit id="d4hFzPY" resname="Model">
+        <source>Model</source>
+        <target>Modell</target>
+      </trans-unit>
+      <trans-unit id="3MvjEPv" resname="Built">
+        <source>Built</source>
+        <target>Baujahr</target>
+      </trans-unit>
+      <trans-unit id="5r1_cQy" resname="Engine">
+        <source>Engine</source>
+        <target>Motor</target>
+      </trans-unit>
+      <trans-unit id="2Rxidfs" resname="Tool Manufacturer">
+        <source>Tool Manufacturer</source>
+        <target>Tool-Hersteller</target>
+      </trans-unit>
+      <trans-unit id=".NIHcd1" resname="Tool Methods">
+        <source>Tool Methods</source>
+        <target>Tool-Methoden</target>
+      </trans-unit>
+      <trans-unit id="pQ3MxSE" resname="Tool Method">
+        <source>Tool Method</source>
+        <target>Tool-Methode</target>
+      </trans-unit>
+      <trans-unit id="PrVXVhy" resname="Method">
+        <source>Method</source>
+        <target>Methode</target>
+      </trans-unit>
+      <trans-unit id="vQhzTPg" resname="Stage">
+        <source>Stage</source>
+        <target>Stage</target>
+      </trans-unit>
+      <trans-unit id="47nP.UH" resname="Stages">
+        <source>Stages</source>
+        <target>Stages</target>
+      </trans-unit>
+      <trans-unit id="hTJSvu8" resname="Company">
+        <source>Company</source>
+        <target>Firma</target>
+      </trans-unit>
+      <trans-unit id="fqiE4iS" resname="Customer">
+        <source>Customer</source>
+        <target>Kunde</target>
+      </trans-unit>
+      <trans-unit id="M_MT3WB" resname="Customer Id">
+        <source>Customer Id</source>
+        <target>Kunden-ID</target>
+      </trans-unit>
+      <trans-unit id="hbCjja4" resname="Customer Email">
+        <source>Customer Email</source>
+        <target>Kunden-E-Mail</target>
+      </trans-unit>
+      <trans-unit id="utEDvDn" resname="File Name">
+        <source>File Name</source>
+        <target>Dateiname</target>
+      </trans-unit>
+      <trans-unit id="71ir1pT" resname="File Data">
+        <source>File Data</source>
+        <target>Datei</target>
+      </trans-unit>
+      <trans-unit id="tWtwB97" resname="File Size">
+        <source>File Size</source>
+        <target>Dateigröße</target>
+      </trans-unit>
+      <trans-unit id="Ey2epSG" resname="Created At">
+        <source>Created At</source>
+        <target>Erstellt am</target>
+      </trans-unit>
+      <trans-unit id="K6ML5A." resname="Updated At">
+        <source>Updated At</source>
+        <target>Aktualisiert am</target>
+      </trans-unit>
+      <trans-unit id="fVaCp5i" resname="Device Name">
+        <source>Device Name</source>
+        <target>Gerät</target>
+      </trans-unit>
+      <trans-unit id="6xCSWiZ" resname="Status">
+        <source>Status</source>
+        <target>Status</target>
+      </trans-unit>
+      <trans-unit id="1_MZEgP" resname="Actions">
+        <source>Actions</source>
+        <target>Aktionen</target>
+      </trans-unit>
+      <trans-unit id="DH7URmd" resname="AboAuswahl">
+        <source>AboAuswahl</source>
+        <target>Abo-Auswahl</target>
+      </trans-unit>
+      <trans-unit id="WekeS9v" resname="Abo">
+        <source>Abo</source>
+        <target>Abos</target>
+      </trans-unit>
+      <trans-unit id="wzB58i9" resname="ApiToken">
+        <source>ApiToken</source>
+        <target>API-Tokens</target>
+      </trans-unit>
+      <trans-unit id="KnOsDE." resname="Auftrag">
+        <source>Auftrag</source>
+        <target>Aufträge</target>
+      </trans-unit>
+      <trans-unit id="pI4kpJQ" resname="Demo">
+        <source>Demo</source>
+        <target>Demos</target>
+      </trans-unit>
+      <trans-unit id="Bi0RyTB" resname="EcuManufacturer">
+        <source>EcuManufacturer</source>
+        <target>ECU-Hersteller</target>
+      </trans-unit>
+      <trans-unit id="4ojYgc." resname="EcuOption">
+        <source>EcuOption</source>
+        <target>ECU-Optionen</target>
+      </trans-unit>
+      <trans-unit id="goIertI" resname="Firma">
+        <source>Firma</source>
+        <target>Firmen</target>
+      </trans-unit>
+      <trans-unit id="fTP_RkP" resname="Gearbox">
+        <source>Gearbox</source>
+        <target>Getriebe</target>
+      </trans-unit>
+      <trans-unit id="8gVOsz." resname="GearboxType">
+        <source>GearboxType</source>
+        <target>Getriebe-Typen</target>
+      </trans-unit>
+      <trans-unit id="q_WfKG6" resname="Kunde">
+        <source>Kunde</source>
+        <target>Kunden</target>
+      </trans-unit>
+      <trans-unit id="m5W5bnT" resname="MediaAsset">
+        <source>MediaAsset</source>
+        <target>Mediendateien</target>
+      </trans-unit>
+      <trans-unit id="B_Fm2kU" resname="MediaFolder">
+        <source>MediaFolder</source>
+        <target>Medienordner</target>
+      </trans-unit>
+      <trans-unit id="Gd.zT7J" resname="Software">
+        <source>Software</source>
+        <target>Software</target>
+      </trans-unit>
+      <trans-unit id="ZItBMmh" resname="Template">
+        <source>Template</source>
+        <target>Templates</target>
+      </trans-unit>
+      <trans-unit id="8sPNnNj" resname="ToolManufacturer">
+        <source>ToolManufacturer</source>
+        <target>Tool-Hersteller</target>
+      </trans-unit>
+      <trans-unit id="IOxj.Uv" resname="ToolMethode">
+        <source>ToolMethode</source>
+        <target>Tool-Methoden</target>
+      </trans-unit>
+      <trans-unit id="TkiKoB6" resname="User">
+        <source>User</source>
+        <target>Benutzer</target>
+      </trans-unit>
+      <trans-unit id="CM8aDMV" resname="VehicleBrand">
+        <source>VehicleBrand</source>
+        <target>Marken</target>
+      </trans-unit>
+      <trans-unit id="vZiLMV_" resname="VehicleEngine">
+        <source>VehicleEngine</source>
+        <target>Motoren</target>
+      </trans-unit>
+      <trans-unit id="2.3wLMf" resname="VehicleFrontendSettings">
+        <source>VehicleFrontendSettings</source>
+        <target>Einstellungen</target>
+      </trans-unit>
+      <trans-unit id="TfZCHzS" resname="VehicleModel">
+        <source>VehicleModel</source>
+        <target>Modelle</target>
+      </trans-unit>
+      <trans-unit id="R9114qR" resname="VehicleSeries">
+        <source>VehicleSeries</source>
+        <target>Baureihen</target>
+      </trans-unit>
+      <trans-unit id="S64C7dL" resname="VehicleStage">
+        <source>VehicleStage</source>
+        <target>Stages</target>
+      </trans-unit>
+      <trans-unit id="k18d8tj" resname="VehicleType">
+        <source>VehicleType</source>
+        <target>Fahrzeugtypen</target>
+      </trans-unit>
+      <trans-unit id="2wyOuY9" resname="WebhookEndpoint">
+        <source>WebhookEndpoint</source>
+        <target>Webhooks</target>
+      </trans-unit>
+      <trans-unit id="rGbJsOj" resname="Zahlungsart">
+        <source>Zahlungsart</source>
+        <target>Zahlungsarten</target>
+      </trans-unit>
+      <trans-unit id="Yle_xjr" resname="Zugangsdaten">
+        <source>Zugangsdaten</source>
+        <target>Zugangsdaten</target>
+      </trans-unit>
+      <trans-unit id="l31h13p" resname="Vehicle Frontend Settings">
+        <source>Vehicle Frontend Settings</source>
+        <target>Einstellungen</target>
+      </trans-unit>
+      <trans-unit id="8rAU7.0" resname="Vehicle Stage">
+        <source>Vehicle Stage</source>
+        <target>Stages</target>
+      </trans-unit>
+      <trans-unit id="IJ24Pur" resname="Ecu Manufacturer">
+        <source>Ecu Manufacturer</source>
+        <target>ECU-Hersteller</target>
+      </trans-unit>
+      <trans-unit id="V1ncAkj" resname="Ecu Option">
+        <source>Ecu Option</source>
+        <target>ECU-Optionen</target>
+      </trans-unit>
+      <trans-unit id="ul_D.Os" resname="Tool Methode">
+        <source>Tool Methode</source>
+        <target>Tool-Methoden</target>
+      </trans-unit>
+      <trans-unit id="dXoqQi9" resname="Media Asset">
+        <source>Media Asset</source>
+        <target>Mediendateien</target>
+      </trans-unit>
+      <trans-unit id="gmETrJd" resname="Media Folder">
+        <source>Media Folder</source>
+        <target>Medienordner</target>
+      </trans-unit>
+      <trans-unit id="fjChQBy" resname="Api Token">
+        <source>Api Token</source>
+        <target>API-Tokens</target>
+      </trans-unit>
+      <trans-unit id="9ft2e0V" resname="Webhook Endpoint">
+        <source>Webhook Endpoint</source>
+        <target>Webhooks</target>
+      </trans-unit>
+    </body>
+  </file>
+</xliff>

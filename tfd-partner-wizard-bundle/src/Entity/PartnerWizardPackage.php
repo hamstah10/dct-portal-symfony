@@ -50,8 +50,15 @@ class PartnerWizardPackage
     #[ORM\InverseJoinColumn(name: 'vehicle_type_id', referencedColumnName: 'uid', onDelete: 'CASCADE')]
     private Collection $recommendedVehicleCategories;
 
-    #[ORM\Column(type: 'json')]
-    private array $features = [];
+    /**
+     * @var Collection<int, PartnerWizardFeature>
+     */
+    #[ORM\ManyToMany(targetEntity: PartnerWizardFeature::class)]
+    #[ORM\JoinTable(name: 'tfd_partner_wizard_package_feature')]
+    #[ORM\JoinColumn(name: 'package_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\InverseJoinColumn(name: 'feature_id', referencedColumnName: 'id', onDelete: 'CASCADE')]
+    #[ORM\OrderBy(['priority' => 'ASC', 'id' => 'ASC'])]
+    private Collection $features;
 
     #[ORM\Column(length: 120)]
     private string $ctaLabel = 'Anfrage senden';
@@ -65,6 +72,7 @@ class PartnerWizardPackage
     public function __construct()
     {
         $this->recommendedVehicleCategories = new ArrayCollection();
+        $this->features = new ArrayCollection();
     }
 
     public function __toString(): string
@@ -111,8 +119,56 @@ class PartnerWizardPackage
 
         return $this;
     }
-    public function getFeatures(): array { return $this->features; }
-    public function setFeatures(array $features): self { $this->features = $features; return $this; }
+    /**
+     * @return Collection<int, PartnerWizardFeature>
+     */
+    public function getFeatures(): Collection { return $this->features; }
+
+    public function addFeature(PartnerWizardFeature $feature): self
+    {
+        if (!$this->features->contains($feature)) {
+            $this->features->add($feature);
+        }
+
+        return $this;
+    }
+
+    public function removeFeature(PartnerWizardFeature $feature): self
+    {
+        $this->features->removeElement($feature);
+
+        return $this;
+    }
+
+    /**
+     * Aktive Features in Pflege-Reihenfolge (für Wizard/API, inkl. Icon).
+     *
+     * @return PartnerWizardFeature[]
+     */
+    public function getActiveFeatures(): array
+    {
+        return array_values(array_filter(
+            $this->features->toArray(),
+            static fn (PartnerWizardFeature $feature): bool => $feature->isActive()
+        ));
+    }
+
+    /**
+     * Titel der aktiven Features in Pflege-Reihenfolge (für Wizard/API).
+     *
+     * @return string[]
+     */
+    public function getFeatureTitles(): array
+    {
+        $titles = [];
+        foreach ($this->features as $feature) {
+            if ($feature->isActive()) {
+                $titles[] = $feature->getTitle();
+            }
+        }
+
+        return $titles;
+    }
     public function getCtaLabel(): string { return $this->ctaLabel; }
     public function setCtaLabel(string $ctaLabel): self { $this->ctaLabel = $ctaLabel; return $this; }
     public function getPriority(): int { return $this->priority; }

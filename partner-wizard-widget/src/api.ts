@@ -547,6 +547,19 @@ export function normalizeRecommendation(data: unknown): WizardRecommendation {
       [],
   );
 
+  const bulletIcons: Record<string, string> = {};
+  const featureItems = source.packageFeatureItems ?? source.package_feature_items ?? packageData.featureItems;
+  if (Array.isArray(featureItems)) {
+    for (const item of featureItems) {
+      if (item && typeof item === 'object') {
+        const record = item as Record<string, unknown>;
+        const title = asString(record.title);
+        const icon = asString(record.icon);
+        if (title && icon) bulletIcons[title] = icon;
+      }
+    }
+  }
+
   const recommendedTools = normalizeToolArray(
     source.recommendedTools ??
       source.recommended_tools ??
@@ -577,6 +590,7 @@ export function normalizeRecommendation(data: unknown): WizardRecommendation {
       'Auf Basis deiner Angaben bereiten wir die passende Empfehlung vor.',
     ),
     bullets,
+    bulletIcons,
     recommendedTools,
     recommendedProducts,
     toolDirection: asString(source.toolDirection ?? source.tool_direction, ''),

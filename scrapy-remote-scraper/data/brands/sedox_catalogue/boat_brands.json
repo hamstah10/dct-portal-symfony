@@ -1,0 +1,47 @@
+[
+  {
+    "id": 7662,
+    "slug": "cummins-marine",
+    "name": "Cummins Marine"
+  },
+  {
+    "id": 5921,
+    "slug": "mercury-marine",
+    "name": "Mercury Marine"
+  },
+  {
+    "id": 5947,
+    "slug": "saab-iveco",
+    "name": "Saab Iveco"
+  },
+  {
+    "id": 7676,
+    "slug": "sea-doo",
+    "name": "Sea-Doo"
+  },
+  {
+    "id": 7679,
+    "slug": "suzuki-marine",
+    "name": "Suzuki Marine"
+  },
+  {
+    "id": 5959,
+    "slug": "volvo-penta",
+    "name": "Volvo Penta"
+  },
+  {
+    "id": 5990,
+    "slug": "vw-marine",
+    "name": "VW Marine"
+  },
+  {
+    "id": 7677,
+    "slug": "yamaha-marine",
+    "name": "Yamaha Marine"
+  },
+  {
+    "id": 6003,
+    "slug": "yanmar",
+    "name": "Yanmar"
+  }
+]

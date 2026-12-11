@@ -31,9 +31,9 @@ final class VehiclePayloadMapper
     ) {
     }
 
-    public function mapStagePayload(VehicleStage $stage, bool $showPrices, bool $showDyno = true): array
+    public function mapStagePayload(VehicleStage $stage, bool $showPrices, bool $showDyno = true, bool $includeHardware = false, bool $includeInternalHardware = false): array
     {
-        return [
+        $payload = [
             'id' => $stage->getId(),
             'name' => $stage->getName(),
             'description' => $stage->getDescription(),
@@ -53,6 +53,59 @@ final class VehiclePayloadMapper
             'engineType' => $stage->getEngineType(),
             'active' => $stage->isActive(),
         ];
+
+        if ($includeHardware) {
+            $payload['hardware'] = $this->mapStageHardwarePayloads($stage, $showPrices, $includeInternalHardware);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * Hardware-Liste einer Stage. Einkaufspreis, Quelle und Shop-Verknüpfung nur für Kontexte mit Bearbeitungsrecht,
+     * Verkaufspreise nur bei freigegebenen Preisen.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function mapStageHardwarePayloads(VehicleStage $stage, bool $showPrices, bool $internal): array
+    {
+        $rows = [];
+        foreach ($stage->getHardwareItems() as $item) {
+            $part = $item->getPart();
+            $category = $item->getEffectiveCategory();
+            $row = [
+                'id' => $item->getId(),
+                'partId' => $part?->getId(),
+                'name' => $item->getEffectiveName(),
+                'manufacturer' => $item->getEffectiveManufacturerName(),
+                'partNumber' => $item->getEffectivePartNumber(),
+                'category' => $category?->getName(),
+                'quantity' => $item->getQuantity(),
+                'necessity' => $item->getNecessity(),
+                'hpGain' => $item->getHpGain(),
+                'note' => $item->getNote(),
+                'unitPriceNet' => $showPrices ? $item->getEffectiveUnitPrice() : null,
+                'lineTotalNet' => $showPrices ? $item->getLineTotalNet() : null,
+                'lineTotalGross' => $showPrices ? $item->getLineTotalGross() : null,
+                'legalStatus' => $part?->getLegalStatus(),
+            ];
+            if ($internal) {
+                $row += [
+                    'purchasePrice' => $part?->getPurchasePrice(),
+                    'sourceUrl' => $part?->getSourceUrl(),
+                    'shopProduct' => null !== $part?->getShopProduct() ? [
+                        'id' => $part->getShopProduct()->getUid(),
+                        'title' => $part->getShopProduct()->getTitle(),
+                        'sku' => $part->getShopProduct()->getSku(),
+                    ] : null,
+                    'priceUpdatedAt' => $part?->getPriceUpdatedAt()?->format('Y-m-d'),
+                    'source' => $item->getSource(),
+                ];
+            }
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /**
@@ -60,9 +113,9 @@ final class VehiclePayloadMapper
      *
      * @return array<int, array<string, mixed>>
      */
-    public function mapStagePayloads(array $stages, bool $showPrices, bool $showDyno = true): array
+    public function mapStagePayloads(array $stages, bool $showPrices, bool $showDyno = true, bool $includeHardware = false, bool $includeInternalHardware = false): array
     {
-        return array_values(array_map(fn (VehicleStage $stage): array => $this->mapStagePayload($stage, $showPrices, $showDyno), $stages));
+        return array_values(array_map(fn (VehicleStage $stage): array => $this->mapStagePayload($stage, $showPrices, $showDyno, $includeHardware, $includeInternalHardware), $stages));
     }
 
     /**
@@ -88,6 +141,8 @@ final class VehiclePayloadMapper
                 'manufacturer' => $this->activeToolManufacturer($entry->getToolManufacturer())?->getName(),
                 'manufacturerLogo' => $this->normalizePublicPath($this->activeToolManufacturer($entry->getToolManufacturer())?->getLogo()),
                 'toolManufacturerId' => $this->activeToolManufacturer($entry->getToolManufacturer())?->getId(),
+                'toolId' => $entry->getTool()?->getId(),
+                'tool' => $entry->getTool()?->getName(),
                 'methodIds' => $this->activeToolMethods($entry->getToolMethods())->map(fn ($m) => $m->getId())->getValues(),
                 'methods' => $this->activeToolMethods($entry->getToolMethods())->map(fn ($m) => [
                     'name' => $m->getName(),
@@ -437,7 +492,7 @@ final class VehiclePayloadMapper
     }
 
     /**
-     * @param array{showPrices?: bool, showHints?: bool, showGearbox?: bool, showDyno?: bool, showEcoStage?: bool, showOptionCategories?: bool, allowVehicleEditing?: bool}|null $featureFlags
+     * @param array{showPrices?: bool, showHints?: bool, showGearbox?: bool, showDyno?: bool, showEcoStage?: bool, showOptionCategories?: bool, showFormulaCheck?: bool, showEngineStoredData?: bool, showStageHardware?: bool, allowVehicleEditing?: bool}|null $featureFlags
      *
      * @return array<string, mixed>
      */
@@ -450,6 +505,9 @@ final class VehiclePayloadMapper
             'showDyno' => true,
             'showEcoStage' => true,
             'showOptionCategories' => true,
+            'showFormulaCheck' => true,
+            'showEngineStoredData' => true,
+            'showStageHardware' => true,
             'allowVehicleEditing' => false,
         ], $featureFlags ?? []);
 
@@ -489,6 +547,10 @@ final class VehiclePayloadMapper
                 'horsepower' => $engine->getHorsepower(),
                 'torque' => $engine->getTorque(),
                 'weight' => $engine->getWeight(),
+                'vmax' => $engine->getVmax(),
+                'acceleration0100' => $engine->getAcceleration0100(),
+                'acceleration0200' => $engine->getAcceleration0200(),
+                'acceleration100200' => $engine->getAcceleration100200(),
                 'drivetrain' => $engine->getDrivetrain(),
                 'turbocharger' => $engine->hasTurbocharger(),
                 'fuel' => $engine->getFuel(),
@@ -497,6 +559,7 @@ final class VehiclePayloadMapper
                 'boreStroke' => $engine->getBoreStroke(),
                 'engineCode' => $engine->getEngineCode(),
                 'image' => $engine->getImage(),
+                'images' => $engine->getImageList(),
                 'glbModel' => $engine->getGlbModel(),
                 'mediaDisplayMode' => $engine->getMediaDisplayMode(),
                 'performanceBrand' => $this->mapPerformanceBrand($engine->getPerformanceBrand()),
@@ -523,7 +586,7 @@ final class VehiclePayloadMapper
                 'active' => $model?->isActive(),
                 'sorting' => $model?->getSorting(),
             ],
-            'stages' => $this->mapStagePayloads($stages, $showPrices, $featureFlags['showDyno']),
+            'stages' => $this->mapStagePayloads($stages, $showPrices, $featureFlags['showDyno'], (bool) $featureFlags['showStageHardware'], (bool) $featureFlags['allowVehicleEditing']),
             'ecus' => $this->mapEcuPayloads($allEcus, $showPrices, $featureFlags['showHints'], $featureFlags['showOptionCategories'], $engine),
             'engineOptions' => $this->mapEngineOptionPayloads($engine, $showPrices, $featureFlags['showOptionCategories']),
             'gearboxes' => $featureFlags['showGearbox'] ? $this->mapGearboxPayloads($gearboxes) : [],
@@ -538,6 +601,9 @@ final class VehiclePayloadMapper
             'showPrices' => $showPrices,
             'showEcoStage' => $featureFlags['showEcoStage'],
             'showOptionCategories' => $featureFlags['showOptionCategories'],
+            'showFormulaCheck' => $featureFlags['showFormulaCheck'],
+            'showEngineStoredData' => $featureFlags['showEngineStoredData'],
+            'showStageHardware' => $featureFlags['showStageHardware'],
             'allowVehicleEditing' => $featureFlags['allowVehicleEditing'],
             'editingAllowed' => $featureFlags['allowVehicleEditing'],
             'pool' => [

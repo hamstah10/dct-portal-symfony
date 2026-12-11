@@ -9,7 +9,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardClient;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardCombination;
+use Tfd\PartnerWizardBundle\Entity\PartnerWizardFeature;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardPackage;
+use Tfd\PartnerWizardBundle\Entity\PartnerWizardService;
 use Tfd\PartnerWizardBundle\Entity\PartnerWizardTool;
 
 final class PartnerWizardRecommendationService
@@ -25,7 +27,7 @@ final class PartnerWizardRecommendationService
     {
         $currentTool = (string) ($payload['currentTool'] ?? '');
         $vehicleTypeIds = array_map('intval', (array) ($payload['vehicleCategories'] ?? []));
-        $services = $payload['services'] ?? [];
+        $services = $this->expandServices(array_map('strval', (array) ($payload['services'] ?? [])));
         $website = (string) ($payload['website'] ?? '');
         $goal = (string) ($payload['goal'] ?? '');
         $experience = (string) ($payload['experience'] ?? '');
@@ -52,7 +54,8 @@ final class PartnerWizardRecommendationService
             'packageText' => $package?->getDescription() ?? ($noTool
                 ? 'Erst Tool-Beratung und Protokollprüfung, danach Händlerfreischaltung.'
                 : 'Für Werkstätten und Händler mit Kundenkontakt und eigenem Tool.'),
-            'packageFeatures' => $package?->getFeatures() ?? [],
+            'packageFeatures' => $package?->getFeatureTitles() ?? [],
+            'packageFeatureItems' => $this->serializeFeatureItems($package),
             'recommendedTools' => $tools,
             'toolDirection' => $toolDirection,
             'nextStep' => $package?->getCtaLabel() ?? ($noTool ? 'Tool-Beratung anfragen' : 'Händleranfrage senden'),
@@ -78,6 +81,28 @@ final class PartnerWizardRecommendationService
     /**
      * @param int[] $vehicleTypeIds
      */
+    /**
+     * Zusammengefasste Leistungen (z. B. "Leistungsoptimierung" = Stage 1 + Stage 2 + Eco)
+     * um die enthaltenen Schlüssel erweitern, damit Tools und Kombinationen weiter greifen.
+     *
+     * @param string[] $services
+     * @return string[]
+     */
+    private function expandServices(array $services): array
+    {
+        if ($services === []) {
+            return [];
+        }
+
+        $expanded = $services;
+        $entities = $this->em->getRepository(PartnerWizardService::class)->findBy(['serviceKey' => $services]);
+        foreach ($entities as $service) {
+            array_push($expanded, ...$service->getIncludedServiceKeys());
+        }
+
+        return array_values(array_unique($expanded));
+    }
+
     private function recommendTools(PartnerWizardClient $client, array $vehicleTypeIds, array $services, string $desiredToolLevel): array
     {
         $vehicleTypeIds = array_values(array_unique(array_filter(
@@ -101,8 +126,9 @@ final class PartnerWizardRecommendationService
                     $score += 10;
                 }
             }
+            $toolServiceKeys = $tool->getRecommendedForServiceKeys();
             foreach ($services as $service) {
-                if (in_array($service, $tool->getRecommendedForServices(), true)) {
+                if (in_array($service, $toolServiceKeys, true)) {
                     $score += 3;
                 }
             }
@@ -172,7 +198,12 @@ final class PartnerWizardRecommendationService
 
         foreach ($combinations as $combination) {
             $requiredVehicleTypeIds = $this->vehicleTypeIds($combination->getVehicleCategories()->toArray());
-            $requiredServices = $combination->getServices();
+            // Alle verknüpften Leistungen zählen (auch deaktivierte): eine Kombination mit einer
+            // nicht mehr wählbaren Leistung soll nicht plötzlich breiter greifen.
+            $requiredServices = array_map(
+                static fn (PartnerWizardService $service): string => $service->getServiceKey(),
+                $combination->getServices()->toArray()
+            );
 
             if ($requiredVehicleTypeIds === [] && $requiredServices === []) {
                 continue;
@@ -400,5 +431,36 @@ final class PartnerWizardRecommendationService
             static fn (VehicleType $vehicleType) => $vehicleType->getSlug(),
             $vehicleTypes
         )));
+    }
+
+    /**
+     * @return list<array{title: string, icon: ?string}>
+     */
+    private function serializeFeatureItems(?PartnerWizardPackage $package): array
+    {
+        if (!$package instanceof PartnerWizardPackage) {
+            return [];
+        }
+
+        return array_map(fn (PartnerWizardFeature $feature): array => [
+            'title' => $feature->getTitle(),
+            'icon' => $this->featureIconUrl($feature),
+        ], $package->getActiveFeatures());
+    }
+
+    private function featureIconUrl(PartnerWizardFeature $feature): ?string
+    {
+        $path = trim((string) ($feature->getMediaAsset()?->getFilePath() ?? $feature->getIcon() ?? ''));
+        if ('' === $path) {
+            return null;
+        }
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://') || str_starts_with($path, 'data:')) {
+            return $path;
+        }
+
+        $request = $this->requestStack->getCurrentRequest();
+        $baseUrl = null !== $request ? $request->getSchemeAndHttpHost() : '';
+
+        return rtrim($baseUrl, '/') . '/' . ltrim($path, '/');
     }
 }

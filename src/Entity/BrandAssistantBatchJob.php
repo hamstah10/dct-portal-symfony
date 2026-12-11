@@ -48,6 +48,10 @@ class BrandAssistantBatchJob
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $errorMessage = null;
 
+    /** Ergebnisse beim Abschluss automatisch in den jeweiligen Motor speichern (Start am Fahrzeug). */
+    #[ORM\Column(type: Types::BOOLEAN, options: ['default' => false])]
+    private bool $autoSave = false;
+
     /**
      * @var Collection<int, BrandAssistantBatchJobItem>
      */
@@ -133,6 +137,17 @@ class BrandAssistantBatchJob
     public function setCompletedAt(?\DateTimeImmutable $completedAt): static
     {
         $this->completedAt = $completedAt;
+        return $this;
+    }
+
+    public function isAutoSave(): bool
+    {
+        return $this->autoSave;
+    }
+
+    public function setAutoSave(bool $autoSave): static
+    {
+        $this->autoSave = $autoSave;
         return $this;
     }
 

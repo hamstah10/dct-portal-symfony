@@ -59,6 +59,7 @@ final class ScraperStageCheckController extends AbstractController
         [$thresholdPs, $thresholdNm] = $this->percentThresholds($request);
         $absPs = $this->optionalThreshold($request, 'thresholdPsAbs');
         $absNm = $this->optionalThreshold($request, 'thresholdNmAbs');
+        $stageNames = $this->selectedStageNames($request);
         $poolKey = (string) $request->query->get('pool', self::DEFAULT_POOL_KEY);
         if (1 !== preg_match('/^[a-z0-9_]+$/', $poolKey)) {
             throw new BadRequestHttpException('Ungültiger Datenpool.');
@@ -88,7 +89,7 @@ final class ScraperStageCheckController extends AbstractController
         );
 
         $result = array_values(array_filter(
-            $this->groupEngines($rows, $thresholdPs, $thresholdNm, $needle, $absPs, $absNm),
+            $this->groupEngines($rows, $thresholdPs, $thresholdNm, $needle, $absPs, $absNm, $stageNames),
             static fn (array $engine): bool => !$onlyFlagged || $engine['flagged'],
         ));
 
@@ -103,6 +104,7 @@ final class ScraperStageCheckController extends AbstractController
         [$thresholdPs, $thresholdNm] = $this->percentThresholds($request);
         $absPs = $this->optionalThreshold($request, 'thresholdPsAbs');
         $absNm = $this->optionalThreshold($request, 'thresholdNmAbs');
+        $stageNames = $this->selectedStageNames($request);
 
         $p = self::TABLE_PREFIX;
         $rows = $this->connection->fetchAllAssociative(
@@ -132,7 +134,7 @@ final class ScraperStageCheckController extends AbstractController
             throw new NotFoundHttpException('Keine Stages für diesen Motor.');
         }
 
-        $engine = $this->groupEngines($rows, $thresholdPs, $thresholdNm, '', $absPs, $absNm)[0];
+        $engine = $this->groupEngines($rows, $thresholdPs, $thresholdNm, '', $absPs, $absNm, $stageNames)[0];
         $engine['original_ps'] = null === $rows[0]['engine_ps'] ? null : (int) $rows[0]['engine_ps'];
         $engine['original_nm'] = null === $rows[0]['engine_nm'] ? null : (int) $rows[0]['engine_nm'];
         $engine['pool'] = (string) ($rows[0]['pool_name'] ?? '');
@@ -221,7 +223,13 @@ final class ScraperStageCheckController extends AbstractController
      *
      * @return list<array<string, mixed>>
      */
-    private function groupEngines(array $rows, ?float $thresholdPs, ?float $thresholdNm, string $needle, ?float $absPs = null, ?float $absNm = null): array
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @param list<string> $selectedStageNames Empty means all stages.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function groupEngines(array $rows, ?float $thresholdPs, ?float $thresholdNm, string $needle, ?float $absPs = null, ?float $absNm = null, array $selectedStageNames = []): array
     {
         $engines = [];
         foreach ($rows as $row) {
@@ -246,8 +254,9 @@ final class ScraperStageCheckController extends AbstractController
             $deltaNm = $this->deltaPct($row['nm'], $origNm);
             $absDeltaPs = null === $row['hp'] || null === $orig ? null : (int) $row['hp'] - (int) $orig;
             $absDeltaNm = null === $row['nm'] || null === $origNm ? null : (int) $row['nm'] - (int) $origNm;
-            $flaggedPower = (null !== $thresholdPs && null !== $deltaPs && $deltaPs > $thresholdPs) || (null !== $absPs && null !== $absDeltaPs && $absDeltaPs > $absPs);
-            $flaggedTorque = (null !== $thresholdNm && null !== $deltaNm && $deltaNm > $thresholdNm) || (null !== $absNm && null !== $absDeltaNm && $absDeltaNm > $absNm);
+            $checked = [] === $selectedStageNames || in_array((string) $row['stage_name'], $selectedStageNames, true);
+            $flaggedPower = $checked && ((null !== $thresholdPs && null !== $deltaPs && $deltaPs > $thresholdPs) || (null !== $absPs && null !== $absDeltaPs && $absDeltaPs > $absPs));
+            $flaggedTorque = $checked && ((null !== $thresholdNm && null !== $deltaNm && $deltaNm > $thresholdNm) || (null !== $absNm && null !== $absDeltaNm && $absDeltaNm > $absNm));
             $flagged = $flaggedPower || $flaggedTorque;
 
             $engines[$uid]['stages'][] = [
@@ -261,6 +270,7 @@ final class ScraperStageCheckController extends AbstractController
                 'delta_torque_pct' => $deltaNm,
                 'delta_power_abs' => $absDeltaPs,
                 'delta_torque_abs' => $absDeltaNm,
+                'checked' => $checked,
                 'flagged' => $flagged,
                 'flagged_power' => $flaggedPower,
                 'flagged_torque' => $flaggedTorque,
@@ -361,6 +371,9 @@ final class ScraperStageCheckController extends AbstractController
             'truck_chiptuningfiles' => $base.'/truck_chiptuningfiles/'.$type.'/brands',
             'dyno' => $base.'/dyno/brands',
         ];
+        if (in_array($type, ['agricultural', 'moto', 'truck'], true)) {
+            $sources['sedox'] = $base.'/sedox/'.$type.'/brands';
+        }
         if ('car' === $type) {
             // Die Tuning-Datenbank gibt es nur für Pkw; ihre Marken-Dateien sind sehr groß (über 40 MB).
             $sources['td'] = $base.'/td/brands';
@@ -481,6 +494,31 @@ final class ScraperStageCheckController extends AbstractController
         $value = (float) str_replace(',', '.', $raw);
 
         return $value > 0 ? $value : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function selectedStageNames(Request $request): array
+    {
+        $names = $request->query->all('stageNames');
+        if ([] === $names) {
+            return [];
+        }
+
+        if (count($names) > 50) {
+            throw new BadRequestHttpException('Zu viele Stage-Auswahlen.');
+        }
+
+        $selected = [];
+        foreach ($names as $name) {
+            if (!is_string($name) || '' === trim($name) || mb_strlen($name) > 100) {
+                throw new BadRequestHttpException('Ungültige Stage-Auswahl.');
+            }
+            $selected[] = trim($name);
+        }
+
+        return array_values(array_unique($selected));
     }
 
     private function deltaPct(mixed $value, mixed $reference): ?float

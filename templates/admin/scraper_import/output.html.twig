@@ -74,6 +74,7 @@
                                                 <th>Datei</th>
                                                 <th>Status</th>
                                                 <th class="text-end">Geändert</th>
+                                                <th style="width: 56px;"></th>
                                             </tr>
                                         </thead>
                                         <tbody>
@@ -102,6 +103,18 @@
                                                         {% endif %}
                                                     </td>
                                                     <td class="text-end">{{ file.mtime|date('Y-m-d H:i:s') }}</td>
+                                                    <td class="text-end">
+                                                        <button
+                                                            type="submit"
+                                                            class="btn btn-sm btn-link text-danger p-0"
+                                                            formaction="{{ path(deleteFilesRoute) }}"
+                                                            name="single_file"
+                                                            value="{{ file.selectionKey }}"
+                                                            title="Datei löschen"
+                                                            aria-label="{{ file.displayName }} löschen"
+                                                            onclick="return confirm('JSON-Datei „{{ file.relative|e('js') }}“ wirklich löschen? Das kann nicht rückgängig gemacht werden.');"
+                                                        ><i class="fa fa-trash"></i></button>
+                                                    </td>
                                                 </tr>
                                             {% endfor %}
                                         </tbody>
@@ -115,6 +128,13 @@
                 <div class="mt-3 d-flex gap-2">
                     <button type="submit" class="btn btn-primary">Vorschau</button>
                     <button type="submit" name="confirm" value="1" class="btn btn-success" {% if selectedFileKeys is empty %}disabled{% endif %}>Importieren</button>
+                    <button
+                        type="submit"
+                        class="btn btn-outline-danger ms-auto js-delete-selected"
+                        formaction="{{ path(deleteFilesRoute) }}"
+                        disabled
+                        onclick="return confirm('Die markierten JSON-Dateien wirklich löschen? Das kann nicht rückgängig gemacht werden.');"
+                    ><i class="fa fa-trash me-1"></i>Markierte löschen</button>
                 </div>
             </form>
         </div>
@@ -197,7 +217,9 @@
                                 <td>{{ log.fileName }}</td>
                                 <td>{{ log.vehicleDataPool ?: '–' }}</td>
                                 <td>
-                                    <span class="badge text-bg-{{ log.status == 'imported' ? 'success' : 'secondary' }}">{{ log.status|title }}</span>
+                                    {% set statusLabels = { imported: 'Importiert', queued: 'Wartet', running: 'Läuft', failed: 'Fehlgeschlagen' } %}
+                                    <span class="badge text-bg-{{ log.status == 'imported' ? 'success' : (log.status == 'failed' ? 'danger' : (log.status == 'running' ? 'primary' : 'secondary')) }}"{% if log.status in ['queued', 'running'] %} data-import-active="1"{% endif %} title="{{ log.message|e('html_attr') }}">{{ statusLabels[log.status] ?? log.status|title }}</span>
+                                    {% if log.status == 'failed' and log.message %}<div class="small text-danger">{{ log.message }}</div>{% endif %}
                                 </td>
                                 <td>{{ log.brandCount }}</td>
                                 <td class="text-end">
@@ -220,6 +242,20 @@
     {{ parent() }}
     <script>
         document.addEventListener('DOMContentLoaded', function () {
+            // „Markierte löschen“ nur aktiv, wenn mindestens eine Datei markiert ist.
+            const deleteSelected = document.querySelector('.js-delete-selected');
+            const syncDeleteButton = function () {
+                if (deleteSelected) {
+                    deleteSelected.disabled = !document.querySelector('.js-file-checkbox:checked');
+                }
+            };
+            document.addEventListener('change', function (event) {
+                if (event.target.matches('.js-file-checkbox, .js-select-all')) {
+                    syncDeleteButton();
+                }
+            });
+            syncDeleteButton();
+
             const syncSelectAllState = function (tableId) {
                 const rowCheckboxes = Array.from(document.querySelectorAll('.js-file-checkbox[data-table-id="' + tableId + '"]'));
                 const selectAll = document.querySelector('.js-select-all[data-table-id="' + tableId + '"]');
@@ -250,5 +286,10 @@
                 });
             });
         });
+    </script>
+    <script id="tfd-import-autorefresh">
+        if (document.querySelector('[data-import-active]')) {
+            setTimeout(function () { window.location.reload(); }, 8000);
+        }
     </script>
 {% endblock %}

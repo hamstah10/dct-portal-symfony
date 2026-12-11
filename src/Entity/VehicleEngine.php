@@ -38,6 +38,10 @@ class VehicleEngine
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $image = null;
 
+    /** Weitere Bilder zum Motor (ein Pfad pro Zeile); das Hauptbild bleibt in `image`. */
+    #[ORM\Column(type: Types::TEXT, nullable: true)]
+    private ?string $images = null;
+
     #[ORM\Column(name: 'glb_model', length: 255, nullable: true)]
     private ?string $glbModel = null;
 
@@ -125,6 +129,11 @@ class VehicleEngine
     private ?\DateTimeImmutable $aiAnalysisUpdatedAt = null;
 
     private mixed $uploadedImage = null;
+
+    /**
+     * @var array<int, mixed>
+     */
+    private array $uploadedImages = [];
     private mixed $uploadedGlbModel = null;
 
     /**
@@ -289,6 +298,65 @@ class VehicleEngine
     public function setImageMediaAsset(?MediaAsset $imageMediaAsset): static
     {
         $this->imageMediaAsset = $imageMediaAsset;
+
+        return $this;
+    }
+
+    public function getImages(): ?string
+    {
+        return $this->images;
+    }
+
+    public function setImages(?string $images): static
+    {
+        $images = null !== $images ? trim($images) : null;
+        $this->images = '' === $images ? null : $images;
+
+        return $this;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function getImageList(): array
+    {
+        if (null === $this->images) {
+            return [];
+        }
+
+        $paths = [];
+        foreach (preg_split('/\R/u', $this->images) ?: [] as $line) {
+            $path = self::normalizeMediaPath(trim($line));
+            if (null !== $path && '' !== $path) {
+                $paths[] = $path;
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    /**
+     * @param list<string> $paths
+     */
+    public function setImageList(array $paths): static
+    {
+        return $this->setImages([] === $paths ? null : implode("\n", $paths));
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    public function getUploadedImages(): array
+    {
+        return $this->uploadedImages;
+    }
+
+    /**
+     * @param array<int, mixed> $uploadedImages
+     */
+    public function setUploadedImages(array $uploadedImages): static
+    {
+        $this->uploadedImages = $uploadedImages;
 
         return $this;
     }
@@ -781,8 +849,33 @@ class VehicleEngine
         $model = $this->vehicleModel;
         $series = $model?->getVehicleSeries();
 
+        $ecuNames = [];
+        $ecuManufacturerNames = [];
+        foreach ($this->ecuRelations as $ecu) {
+            $ecuName = trim($ecu->getName());
+            if ('' !== $ecuName) {
+                $ecuNames[$ecuName] = $ecuName;
+            }
+            $manufacturerName = trim((string) $ecu->getManufacturer()?->getName());
+            if ('' !== $manufacturerName) {
+                $ecuManufacturerNames[$manufacturerName] = $manufacturerName;
+            }
+        }
+        $engineCode = trim((string) $this->engineCode);
+        // Modellnamen beginnen mit dem Baujahr, z. B. "2015" oder "2024 - GU"
+        $yearFrom = null;
+        if (preg_match('/\b(19[5-9]\d|20[0-4]\d)\b/', (string) $model?->getName(), $yearMatch)) {
+            $yearFrom = (int) $yearMatch[1];
+        }
+
         return [
             'id' => $this->id,
+            'engineCode' => $engineCode,
+            'engineCodeLower' => mb_strtolower($engineCode),
+            'ecuNames' => array_values($ecuNames),
+            'ecuNamesLower' => array_values(array_map('mb_strtolower', $ecuNames)),
+            'ecuManufacturerNames' => array_values($ecuManufacturerNames),
+            'yearFrom' => $yearFrom,
             'name' => $this->name,
             'fuel' => $this->fuel,
             'displacement' => $this->displacement,

@@ -8,6 +8,7 @@ use App\Repository\VehicleBrandRepository;
 use App\Repository\VehicleDataPoolRepository;
 use App\Service\OlsxVehicleImporter;
 use App\Service\ScraperImportAnalyzer;
+use App\Service\ScraperImportLauncher;
 use App\Entity\VehicleType;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
@@ -24,6 +25,7 @@ final class ScraperImportController extends AbstractController
         private readonly VehicleDataPoolRepository $poolRepository,
         private readonly VehicleBrandRepository $brandRepository,
         private readonly ScraperImportLogRepository $logRepository,
+        private readonly ScraperImportLauncher $launcher,
         private readonly EntityManagerInterface $entityManager,
         private readonly OlsxVehicleImporter $importer,
     ) {
@@ -110,55 +112,28 @@ final class ScraperImportController extends AbstractController
                     $errors[] = 'Vorschau konnte nicht geladen werden.';
                 } else {
                     try {
-                        $payload = json_decode(file_get_contents($metadata['path']), true);
-                    } catch (\Throwable) {
-                        $payload = null;
+                        $summaryJson = json_encode($preview['brands'], JSON_THROW_ON_ERROR);
+                    } catch (JsonException) {
+                        $summaryJson = null;
                     }
 
-                    if (!is_array($payload) || [] === $payload) {
-                        $errors[] = 'Die JSON-Datei konnte nicht gelesen werden.';
-                    } else {
-                        $vehicleType = $this->importer->resolveVehicleTypeFromFile($metadata['path']);
-                        if (!$vehicleType instanceof VehicleType) {
-                            $errors[] = 'Fahrzeugtyp konnte nicht bestimmt werden.';
-                        } else {
-                            $stats = $this->importer->import($payload, $pool, $vehicleType);
-                            $this->entityManager->flush();
+                    $importLog = (new ScraperImportLog())
+                        ->setVehicleDataPool($pool)
+                        ->setFileName($metadata['name'])
+                        ->setFilePath($metadata['path'])
+                        ->setSource(ScraperImportLog::SOURCE_ROOT)
+                        ->setType($analysis['type'])
+                        ->setBrandCount((int) $analysis['brandCount'])
+                        ->setBrandSummary($summaryJson)
+                        ->setStatus('queued')
+                        ->setMessage('In der Warteschlange …');
+                    $this->entityManager->persist($importLog);
+                    $this->entityManager->flush();
 
-                            try {
-                                $summaryJson = json_encode($preview['brands'], JSON_THROW_ON_ERROR);
-                            } catch (JsonException) {
-                                $summaryJson = null;
-                            }
+                    $this->launcher->launch([$importLog]);
+                    $this->addFlash('success', 'Der Import wurde an die Konsole übergeben. Der Status aktualisiert sich unten in der Historie automatisch.');
 
-                            $importLog = (new ScraperImportLog())
-                                ->setVehicleDataPool($pool)
-                                ->setFileName($metadata['name'])
-                                ->setFilePath($metadata['path'])
-                                ->setSource(ScraperImportLog::SOURCE_ROOT)
-                                ->setType($analysis['type'])
-                                ->setBrandCount((int) $analysis['brandCount'])
-                                ->setBrandSummary($summaryJson)
-                                ->setStatus('imported')
-                                ->setMessage(sprintf(
-                                    'Import protokolliert (%s Models, %s Engines, neu: %s, aktualisiert: %s, unverändert: %s).',
-                                    $stats['Models'] ?? 0,
-                                    $stats['Engines'] ?? 0,
-                                    $stats['Created'] ?? 0,
-                                    $stats['Updated'] ?? 0,
-                                    $stats['Unchanged'] ?? 0
-                                ));
-
-                            $this->entityManager->persist($importLog);
-                            $this->entityManager->flush();
-
-                            $importResult = [
-                                'log' => $importLog,
-                                'stats' => $stats,
-                            ];
-                            $this->addFlash('success', 'Import komplett ausgeführt.');
-                        }
-                    }
+                    return $this->redirectToRoute('admin_scraper_import');
                 }
             }
         }

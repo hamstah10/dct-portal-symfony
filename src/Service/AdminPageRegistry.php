@@ -157,6 +157,10 @@ final class AdminPageRegistry
             self::routeKey('admin_vehicle_tools') => 'Fahrzeugdatenbank / Fahrzeuge / Tools',
             self::crudKey(\App\Controller\Admin\ToolManufacturerCrudController::class) => 'Fahrzeugdatenbank / Fahrzeuge / Tool-Hersteller',
             self::crudKey(\App\Controller\Admin\ToolMethodeCrudController::class) => 'Fahrzeugdatenbank / Fahrzeuge / Tool-Methoden',
+            self::crudKey(\App\Controller\Admin\ToolCrudController::class) => 'Fahrzeugdatenbank / Fahrzeuge / Tools (Geräte)',
+            self::crudKey(\App\Controller\Admin\HardwarePartCrudController::class) => 'Fahrzeugdatenbank / Fahrzeuge / Hardware / Teile',
+            self::crudKey(\App\Controller\Admin\HardwareManufacturerCrudController::class) => 'Fahrzeugdatenbank / Fahrzeuge / Hardware / Hersteller',
+            self::crudKey(\App\Controller\Admin\HardwareCategoryCrudController::class) => 'Fahrzeugdatenbank / Fahrzeuge / Hardware / Kategorien',
 
             self::crudKey(\App\Controller\Admin\ProfitCalculatorCrudController::class) => 'Tools / Profitcalculator / Calculator',
             self::crudKey(\App\Controller\Admin\ProfitCalculatorVehicleTypeCrudController::class) => 'Tools / Profitcalculator / Fahrzeugtypen',
@@ -167,9 +171,11 @@ final class AdminPageRegistry
             self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardStepCrudController::class) => 'Tools / Partner Wizard / Schritte',
             self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardQuestionCrudController::class) => 'Tools / Partner Wizard / Fragen',
             self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardQuestionOptionCrudController::class) => 'Tools / Partner Wizard / Antwortoptionen',
+            self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardServiceCrudController::class) => 'Tools / Partner Wizard / Leistungen',
             self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardToolCrudController::class) => 'Tools / Partner Wizard / Tool-Empfehlungen',
             self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardCombinationCrudController::class) => 'Tools / Partner Wizard / Kombinationen',
             self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardPackageCrudController::class) => 'Tools / Partner Wizard / Pakete',
+            self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardFeatureCrudController::class) => 'Tools / Partner Wizard / Paket-Features',
             self::crudKey(\Tfd\PartnerWizardBundle\Controller\Admin\PartnerWizardLeadCrudController::class) => 'Tools / Partner Wizard / Anfragen',
 
             self::routeKey('admin_dyno_stats') => 'Tools / Dyno / Statistik',
@@ -251,6 +257,7 @@ final class AdminPageRegistry
             self::crudKey(\App\Controller\Admin\EmailKontoCrudController::class) => 'Verwaltung / E-Mail / Konfiguration',
             self::crudKey(\App\Controller\Admin\EmailLabelCrudController::class) => 'Verwaltung / E-Mail / Labels',
             self::routeKey('admin_support_newsletter') => 'Verwaltung / E-Mail / Newsletter',
+            self::crudKey(\App\Controller\Admin\ListmonkConnectionCrudController::class) => 'Verwaltung / E-Mail / Listmonk-Verbindungen',
 
             self::crudKey(\App\Controller\Admin\UserCrudController::class) => 'Verwaltung / Benutzer / Anzeigen',
             self::crudKey(\App\Controller\Admin\UserGroupCrudController::class) => 'Verwaltung / Benutzer / Gruppe anlegen',

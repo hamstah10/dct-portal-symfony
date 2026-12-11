@@ -26,6 +26,12 @@ class ToolMethode
     #[ORM\InverseJoinColumn(name: 'uid_foreign', referencedColumnName: 'uid')]
     private Collection $toolManufacturers;
 
+    /**
+     * @var Collection<int, Tool>
+     */
+    #[ORM\ManyToMany(targetEntity: Tool::class, mappedBy: 'methodes')]
+    private Collection $tools;
+
     #[ORM\Column(length: 255)]
     private string $name = '';
 
@@ -40,6 +46,7 @@ class ToolMethode
     public function __construct()
     {
         $this->toolManufacturers = new ArrayCollection();
+        $this->tools = new ArrayCollection();
     }
 
     public function __toString(): string
@@ -157,5 +164,13 @@ class ToolMethode
         $this->uploadedImage = $uploadedImage;
 
         return $this;
+    }
+
+    /**
+     * @return Collection<int, Tool>
+     */
+    public function getTools(): Collection
+    {
+        return $this->tools;
     }
 }

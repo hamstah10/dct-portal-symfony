@@ -9,6 +9,7 @@ use App\Repository\VehicleBrandRepository;
 use App\Repository\VehicleDataPoolRepository;
 use App\Service\OlsxVehicleImporter;
 use App\Service\ScraperImportAnalyzer;
+use App\Service\ScraperImportLauncher;
 use Doctrine\ORM\EntityManagerInterface;
 use EasyCorp\Bundle\EasyAdminBundle\Attribute\AdminRoute;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -28,6 +29,7 @@ final class ScraperOutputImportController extends AbstractController
         private readonly ScraperImportLogRepository $logRepository,
         private readonly EntityManagerInterface $entityManager,
         private readonly OlsxVehicleImporter $importer,
+        private readonly ScraperImportLauncher $launcher,
         #[Autowire('%kernel.project_dir%')] private readonly string $projectDir,
     ) {
     }
@@ -35,15 +37,7 @@ final class ScraperOutputImportController extends AbstractController
     #[AdminRoute(path: '/fahrzeugdatenbank/scraper/import-output', name: 'scraper_output_import', options: ['methods' => ['GET', 'POST']])]
     public function index(Request $request): Response
     {
-        $outputDir = $this->projectDir . self::OUTPUT_DIR;
-        $jsonFiles = $this->analyzer->listJsonFilesRecursivelyFromDirectory($outputDir);
-        $filesBySelectionKey = [];
-        foreach ($jsonFiles as $index => $file) {
-            $file['selectionKey'] = hash('sha256', (string) $file['path']);
-            $file['displayName'] = $this->createDisplayName($file, $index + 1);
-            $jsonFiles[$index] = $file;
-            $filesBySelectionKey[$file['selectionKey']] = $file;
-        }
+        [$jsonFiles, $filesBySelectionKey] = $this->listOutputFiles();
 
         $selectedPoolId = $this->normalizePoolId($request);
         $selectedFiles = $this->normalizeSelectedFiles($request, $filesBySelectionKey);
@@ -60,6 +54,9 @@ final class ScraperOutputImportController extends AbstractController
         );
 
         if ($request->isMethod('POST')) {
+            // Einzelne Marken-Dateien sind bis zu 300 MB gross (z. B. tuning_datenbank/car/bmw.json).
+            @ini_set('memory_limit', '4096M');
+            @set_time_limit(0);
             $csrfToken = (string) $request->request->get('_csrf_token');
             if (!$this->isCsrfTokenValid('admin_scraper_output_import', $csrfToken)) {
                 $errors[] = 'Ungültiges Formular-Token.';
@@ -95,50 +92,17 @@ final class ScraperOutputImportController extends AbstractController
                 $preview = $this->buildPreview($analyses, $pool);
             }
 
+            $analysesByPath = [];
+            foreach ($analyses as $entry) {
+                $analysesByPath[$entry['file']['path']] = $entry['analysis'];
+            }
+
             if ($confirm && null !== $preview && [] === $errors) {
-                $stats = [
-                    'files' => 0,
-                    'brands' => 0,
-                    'models' => 0,
-                    'engines' => 0,
-                    'created' => 0,
-                    'updated' => 0,
-                    'unchanged' => 0,
-                ];
-
+                $queued = [];
                 foreach ($selectedFiles as $file) {
+                    $analysis = $analysesByPath[$file['path']] ?? null;
                     try {
-                        $payload = json_decode((string) file_get_contents($file['path']), true, 512, \JSON_THROW_ON_ERROR);
-                    } catch (\Throwable) {
-                        $payload = null;
-                    }
-
-                    if (!is_array($payload) || [] === $payload) {
-                        $errors[] = sprintf('Die Datei "%s" konnte nicht gelesen werden.', $file['name']);
-                        continue;
-                    }
-
-                    if ($this->looksLikeSingleBrandPayload($payload)) {
-                        $payload = [$payload];
-                    }
-
-                    $vehicleType = $this->importer->resolveVehicleTypeFromFile($file['path']);
-                    if (!$vehicleType instanceof VehicleType) {
-                        $errors[] = sprintf('Fahrzeugtyp konnte für "%s" nicht bestimmt werden.', $file['name']);
-                        continue;
-                    }
-
-                    $analysis = $this->analyzer->analyze($file['path']);
-                    $fileStats = $this->importer->import(
-                        $payload,
-                        $pool,
-                        $vehicleType,
-                        $this->importer->detectScraperSourceFromFile($file['path'])
-                    );
-                    $this->entityManager->flush();
-
-                    try {
-                        $summaryJson = json_encode($analysis['brands'], \JSON_THROW_ON_ERROR);
+                        $summaryJson = json_encode($analysis['brands'] ?? [], \JSON_THROW_ON_ERROR);
                     } catch (\JsonException) {
                         $summaryJson = null;
                     }
@@ -148,39 +112,23 @@ final class ScraperOutputImportController extends AbstractController
                         ->setFileName($file['name'])
                         ->setFilePath($file['path'])
                         ->setSource(ScraperImportLog::SOURCE_OUTPUT)
-                        ->setType($analysis['type'])
-                        ->setBrandCount((int) $analysis['brandCount'])
+                        ->setType($analysis['type'] ?? null)
+                        ->setBrandCount((int) ($analysis['brandCount'] ?? 0))
                         ->setBrandSummary($summaryJson)
-                        ->setStatus('imported')
-                        ->setMessage(sprintf(
-                            'Import protokolliert (%s Models, %s Engines, neu: %s, aktualisiert: %s, unverändert: %s).',
-                            $fileStats['Models'] ?? 0,
-                            $fileStats['Engines'] ?? 0,
-                            $fileStats['Created'] ?? 0,
-                            $fileStats['Updated'] ?? 0,
-                            $fileStats['Unchanged'] ?? 0
-                        ));
-
+                        ->setStatus('queued')
+                        ->setMessage('In der Warteschlange …');
                     $this->entityManager->persist($importLog);
-                    $this->entityManager->flush();
-
-                    ++$stats['files'];
-                    $stats['brands'] += (int) ($fileStats['Brands'] ?? 0);
-                    $stats['models'] += (int) ($fileStats['Models'] ?? 0);
-                    $stats['engines'] += (int) ($fileStats['Engines'] ?? 0);
-                    $stats['created'] += (int) ($fileStats['Created'] ?? 0);
-                    $stats['updated'] += (int) ($fileStats['Updated'] ?? 0);
-                    $stats['unchanged'] += (int) ($fileStats['Unchanged'] ?? 0);
+                    $queued[] = $importLog;
                 }
+                $this->entityManager->flush();
 
-                if ([] === $errors) {
-                    $importResult = $stats;
-                    $logs = $this->logRepository->findLatestBySource(ScraperImportLog::SOURCE_OUTPUT, 10);
-                    $importedFiles = $this->indexImportedFiles(
-                        $this->logRepository->findLatestForPathsBySource(array_column($jsonFiles, 'path'), ScraperImportLog::SOURCE_OUTPUT)
-                    );
-                    $this->addFlash('success', sprintf('Import komplett ausgeführt. %d Datei(en) importiert.', $stats['files']));
-                }
+                $this->launcher->launch($queued);
+                $this->addFlash('success', sprintf(
+                    '%d Datei(en) wurden zum Import an die Konsole übergeben. Der Status aktualisiert sich unten in der Historie automatisch.',
+                    count($queued)
+                ));
+
+                return $this->redirectToRoute('admin_scraper_output_import');
             }
         }
 
@@ -189,6 +137,7 @@ final class ScraperOutputImportController extends AbstractController
             'logs' => $logs,
             'deleteLogCsrfTokenId' => 'admin_scraper_output_import_delete_log',
             'deleteLogRoute' => 'admin_scraper_output_import_log_delete',
+            'deleteFilesRoute' => 'admin_scraper_output_import_files_delete',
             'errors' => $errors,
             'preview' => $preview,
             'importResult' => $importResult,
@@ -200,6 +149,67 @@ final class ScraperOutputImportController extends AbstractController
             'selectedFileKeys' => array_column($selectedFiles, 'selectionKey'),
             'importedFiles' => $importedFiles,
         ]);
+    }
+
+    /**
+     * Löscht die ausgewählten JSON-Dateien aus dem Output-Verzeichnis (Mehrfachauswahl oder einzelne Datei über `single_file`).
+     * Nur Dateien aus der Liste und innerhalb des Output-Verzeichnisses; Dateien mit laufendem oder wartendem Import bleiben stehen.
+     */
+    #[AdminRoute(path: '/fahrzeugdatenbank/scraper/import-output/files/delete', name: 'scraper_output_import_files_delete', options: ['methods' => ['POST']])]
+    public function deleteFiles(Request $request): RedirectResponse
+    {
+        if (!$this->isCsrfTokenValid('admin_scraper_output_import', (string) $request->request->get('_csrf_token'))) {
+            $this->addFlash('danger', 'Ungültiges Formular-Token.');
+
+            return $this->redirectToRoute('admin_scraper_output_import');
+        }
+
+        [, $filesBySelectionKey] = $this->listOutputFiles();
+        $single = (string) $request->request->get('single_file', '');
+        $selected = '' !== $single
+            ? (isset($filesBySelectionKey[$single]) ? [$filesBySelectionKey[$single]] : [])
+            : $this->normalizeSelectedFiles($request, $filesBySelectionKey);
+
+        if ([] === $selected) {
+            $this->addFlash('warning', 'Bitte wählen Sie mindestens eine JSON-Datei zum Löschen aus.');
+
+            return $this->redirectToRoute('admin_scraper_output_import');
+        }
+
+        $outputDir = realpath($this->projectDir . self::OUTPUT_DIR);
+        $activeImports = array_filter(
+            $this->logRepository->findLatestForPathsBySource(array_column($selected, 'path'), ScraperImportLog::SOURCE_OUTPUT),
+            static fn (ScraperImportLog $log): bool => \in_array($log->getStatus(), ['queued', 'running'], true),
+        );
+        $activePaths = array_map(static fn (ScraperImportLog $log): string => (string) $log->getFilePath(), $activeImports);
+
+        $deleted = [];
+        $skipped = [];
+        foreach ($selected as $file) {
+            $real = realpath($file['path']);
+            if (false === $outputDir || false === $real || !str_starts_with($real, $outputDir . \DIRECTORY_SEPARATOR)) {
+                $skipped[] = sprintf('%s (außerhalb des Output-Verzeichnisses)', $file['relative']);
+                continue;
+            }
+            if (\in_array($file['path'], $activePaths, true)) {
+                $skipped[] = sprintf('%s (Import läuft oder wartet)', $file['relative']);
+                continue;
+            }
+            if (!@unlink($real)) {
+                $skipped[] = sprintf('%s (konnte nicht gelöscht werden)', $file['relative']);
+                continue;
+            }
+            $deleted[] = $file['relative'];
+        }
+
+        if ([] !== $deleted) {
+            $this->addFlash('success', sprintf('%d Datei(en) gelöscht: %s', \count($deleted), implode(', ', $deleted)));
+        }
+        if ([] !== $skipped) {
+            $this->addFlash('warning', sprintf('Nicht gelöscht: %s', implode('; ', $skipped)));
+        }
+
+        return $this->redirectToRoute('admin_scraper_output_import');
     }
 
     #[AdminRoute(path: '/fahrzeugdatenbank/scraper/import-output/log/{id}/delete', name: 'scraper_output_import_log_delete', options: ['methods' => ['POST']])]
@@ -225,6 +235,25 @@ final class ScraperOutputImportController extends AbstractController
         $this->addFlash('success', sprintf('Historie-Eintrag "%s" wurde gelöscht.', $fileName));
 
         return $this->redirectToRoute('admin_scraper_output_import');
+    }
+
+    /**
+     * JSON-Dateien des Output-Verzeichnisses mit Auswahlschlüssel (Hash des Pfads) und Anzeigenamen.
+     *
+     * @return array{0: list<array{path:string,name:string,relative:string,publicPath:string,mtime:int,size:int,selectionKey:string,displayName:string}>, 1: array<string,array{path:string,name:string,relative:string,publicPath:string,mtime:int,size:int,selectionKey:string,displayName:string}>}
+     */
+    private function listOutputFiles(): array
+    {
+        $jsonFiles = $this->analyzer->listJsonFilesRecursivelyFromDirectory($this->projectDir . self::OUTPUT_DIR);
+        $filesBySelectionKey = [];
+        foreach ($jsonFiles as $index => $file) {
+            $file['selectionKey'] = hash('sha256', (string) $file['path']);
+            $file['displayName'] = $this->createDisplayName($file, $index + 1);
+            $jsonFiles[$index] = $file;
+            $filesBySelectionKey[$file['selectionKey']] = $file;
+        }
+
+        return [$jsonFiles, $filesBySelectionKey];
     }
 
     /**
@@ -258,11 +287,8 @@ final class ScraperOutputImportController extends AbstractController
     {
         $groups = [];
         foreach ($files as $file) {
-            try {
-                $type = $this->analyzer->analyze($file['path'])['type'] ?? 'unbekannt';
-            } catch (\JsonException) {
-                $type = 'unbekannt';
-            }
+            // Nur der Pfad wird gebraucht; die Datei selbst zu laden sprengt bei Dateien > 100 MB den Speicher.
+            $type = $this->analyzer->typeFromPath($file['path']) ?? 'unbekannt';
             $groups[sprintf('Typ %s', $type ?: 'unbekannt')][] = $file;
         }
 

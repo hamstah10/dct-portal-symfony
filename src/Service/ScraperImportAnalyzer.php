@@ -79,7 +79,18 @@ final class ScraperImportAnalyzer
         if ($content) {
             $data = json_decode($content, true, 512, JSON_THROW_ON_ERROR);
         }
+        unset($content);
 
+        return $this->analyzePayload($data, $path);
+    }
+
+    /**
+     * Analyse eines bereits dekodierten Payloads (spart bei grossen Dateien einen zweiten Lesevorgang).
+     *
+     * @param mixed $data
+     */
+    public function analyzePayload(mixed $data, string $path): array
+    {
         $brands = [];
         if (is_array($data)) {
             if ($this->looksLikeSingleBrandPayload($data)) {
@@ -158,7 +169,7 @@ final class ScraperImportAnalyzer
         ];
     }
 
-    private function typeFromPath(string $path): ?string
+    public function typeFromPath(string $path): ?string
     {
         if (preg_match('/olsx_brands_([a-z]+)_/', $path, $matches)) {
             return $matches[1];

@@ -1,0 +1,87 @@
+[
+  {
+    "id": 7617,
+    "slug": "cummins",
+    "name": "Cummins"
+  },
+  {
+    "id": 5603,
+    "slug": "daf",
+    "name": "DAF"
+  },
+  {
+    "id": 7656,
+    "slug": "detroit-diesel",
+    "name": "Detroit Diesel"
+  },
+  {
+    "id": 5625,
+    "slug": "ford",
+    "name": "Ford"
+  },
+  {
+    "id": 7657,
+    "slug": "freightliner",
+    "name": "Freightliner"
+  },
+  {
+    "id": 7648,
+    "slug": "hino",
+    "name": "Hino"
+  },
+  {
+    "id": 7663,
+    "slug": "isuzu-trucks",
+    "name": "Isuzu Trucks"
+  },
+  {
+    "id": 5633,
+    "slug": "iveco-trucks",
+    "name": "Iveco Trucks"
+  },
+  {
+    "id": 7658,
+    "slug": "mack-trucks",
+    "name": "Mack Trucks"
+  },
+  {
+    "id": 5660,
+    "slug": "man",
+    "name": "MAN"
+  },
+  {
+    "id": 5700,
+    "slug": "mercedes-benz-trucks",
+    "name": "Mercedes-Benz"
+  },
+  {
+    "id": 7661,
+    "slug": "mitsubishi-fuso",
+    "name": "Mitsubishi Fuso"
+  },
+  {
+    "id": 5819,
+    "slug": "renault-trucks",
+    "name": "Renault"
+  },
+  {
+    "id": 5858,
+    "slug": "scania",
+    "name": "Scania"
+  },
+  {
+    "id": 7665,
+    "slug": "tata-daewoo",
+    "name": "Tata Daewoo"
+  },
+  {
+    "id": 7664,
+    "slug": "volkswagen-trucks",
+    "name": "Volkswagen Trucks"
+  },
+  {
+    "id": 5879,
+    "slug": "volvo",
+    "name": "Volvo"
+  }
+]
