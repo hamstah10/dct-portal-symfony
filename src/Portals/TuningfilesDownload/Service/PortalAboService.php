@@ -15,8 +15,8 @@ use Doctrine\ORM\EntityManagerInterface;
  * (AboAuswahl + Preisstaffel) aus der Verwaltung.
  *
  * Ablauf: Kunde bucht im Portal -> neues Abo mit Status "angefragt".
- * Die Verwaltung setzt das Abo auf "aktiv" (= Rechnung bestätigt) und trägt
- * optional einen Link ein, der im Portal als "Paket konfigurieren" erscheint.
+ * Die Verwaltung setzt das Abo auf "aktiv" (= Rechnung bestätigt). Danach konfiguriert
+ * der Kunde sein Website-Widget im Portal (Seite /widget).
  */
 final class PortalAboService
 {
@@ -27,6 +27,7 @@ final class PortalAboService
     public function __construct(
         private readonly EntityManagerInterface $entityManager,
         private readonly PortalInvoiceService $invoiceService,
+        private readonly PortalWidgetService $widgetService,
     ) {
     }
 
@@ -89,13 +90,12 @@ final class PortalAboService
         }
 
         if ($active instanceof Abo) {
-            $link = trim((string) $active->getLink());
-
             return [
                 'status' => 'active',
                 'validUntil' => $active->getEndDatum()?->format(\DATE_ATOM),
                 'invoiceApproval' => 'confirmed',
-                'configuration' => $link !== '' ? ['status' => 'ready', 'url' => $link, 'emailStatus' => null] : null,
+                // "Paket konfigurieren" führt auf die Widget-Seite im Portal.
+                'configuration' => ['status' => 'ready', 'url' => '/widget', 'emailStatus' => null],
             ];
         }
 
@@ -155,6 +155,7 @@ final class PortalAboService
         $this->entityManager->flush();
 
         $this->invoiceService->createForAbo($abo);
+        $this->widgetService->ensureForBooking($customer);
 
         return [201, $this->booking($abo)];
     }

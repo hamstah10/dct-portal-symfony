@@ -6,6 +6,7 @@ import './style.css';
 const STATUS = {inactive:'Nicht freigeschaltet',pending:'Wartet auf Freigabe',active:'Aktiv',expired:'Abgelaufen',revoked:'Gesperrt'};
 const LABELS = ['Fahrzeugtyp','Hersteller','Baureihe','Modell','Motor'];
 const formatNumber = new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
+function pageFromHash() { return location.hash === '#zugang' ? 'access' : location.hash === '#widget' ? 'widget' : 'vehicles'; }
 function date(v) { const d = new Date(v ?? NaN); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('de-DE'); }
 const Logo = () => <img className="logo" src={import.meta.env.BASE_URL+'logo.png'} alt="TuningFiles-Download.com"/>;
 const Lock = () => <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>;
@@ -20,7 +21,7 @@ const PanelTitle = ({children}) => <h2 className="panel-title">{children}</h2>;
 const ErrorLine = ({children}) => children ? <p className="error" role="alert">{children}</p> : null;
 
 function App() {
-  const [page,setPage] = useState(location.hash === '#zugang' ? 'access' : 'vehicles');
+  const [page,setPage] = useState(pageFromHash());
   const [c,setConfig] = useState(null);
   const [session,setSession] = useState(null);
   const [access,setAccess] = useState(null);
@@ -38,7 +39,7 @@ function App() {
   }
   useEffect(()=>{refresh();},[]);
   useEffect(()=>{
-    const sync = () => setPage(location.hash === '#zugang' ? 'access' : 'vehicles');
+    const sync = () => {setPage(pageFromHash());window.scrollTo(0,0);};
     window.addEventListener('hashchange',sync); return ()=>window.removeEventListener('hashchange',sync);
   },[]);
   const demo = c?.localDemo === true;
@@ -48,7 +49,7 @@ function App() {
   return <>
     <header className="header"><div className="header-inner">
       <a className="brand" href="#datenbank" aria-label="TuningFiles Kundenportal"><Logo/></a>
-      {session&&<nav aria-label="Portal"><a href="#datenbank" aria-current={page==='vehicles'?'page':undefined}>Fahrzeugdatenbank</a><a href="#zugang" aria-current={page==='access'?'page':undefined}>Mein Zugang</a></nav>}
+      {session&&<nav aria-label="Portal"><a href="#datenbank" aria-current={page==='vehicles'?'page':undefined}>Fahrzeugdatenbank</a><a href="#zugang" aria-current={page==='access'?'page':undefined}>Mein Zugang</a>{full&&<a href="#widget" aria-current={page==='widget'?'page':undefined}>Widget</a>}</nav>}
       {!session && <span className="brand-tag">Kundenportal</span>}
       {session && <span className="account" title={session.displayName}>{session.displayName.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}</span>}
     </div></header>
@@ -56,14 +57,16 @@ function App() {
       {session && ready && access && <Stepper current={step}/>}
       <section className="hero"><div className="hero-content">
         {session && (demo || (page==='vehicles'&&!full)) && <span className="badge badge-solid">Demo · Beispieldaten</span>}
-        {(!session||page==='vehicles'||page==='access')&&<div className="hero-copy"><h1>{!session||page==='vehicles'?'Chiptuning-Datenbank':'Mein Zugang'}</h1><p>{!session?'Melde dich mit deinem bestehenden TuningFiles-Kundenkonto an.':page==='vehicles'?'Fahrzeuge, Motoren und Leistungsstufen auf einen Blick.':'Wähle dein Zugangspaket, buche auf Rechnung und konfiguriere nach der Freigabe.'}</p></div>}
+        <div className="hero-copy"><h1>{!session||page==='vehicles'?'Chiptuning-Datenbank':page==='widget'?'Website-Widget':'Mein Zugang'}</h1><p>{!session?'Melde dich mit deinem bestehenden TuningFiles-Kundenkonto an.':page==='vehicles'?'Fahrzeuge, Motoren und Leistungsstufen auf einen Blick.':page==='widget'?'Fahrzeugdatenbank mit Anfrageformular für deine Website. Gestalte das Widget und kopiere den Einbettungscode.':'Wähle dein Zugangspaket, buche auf Rechnung und konfiguriere nach der Freigabe.'}</p></div>
       </div></section>
       {!ready && <p className="message" role="status">Portal wird geladen …</p>}
       {ready&&c&&loginNeeded&&<EmailEntry c={c}/>}
       {ready && problem && !loginNeeded && <section className="panel"><PanelTitle>Portal nicht verfügbar</PanelTitle><div className="pad">
         <ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={refresh}>Erneut versuchen</button>
       </div></section>}
-      {ready && access && session && (page==='vehicles' ?
+      {ready && access && session && page==='widget' && (full ? <WidgetPage c={c} session={session} onSession={setSession}/> :
+        <section className="panel"><div className="pad"><p>Das Widget steht nach der Freigabe deines Pakets bereit.</p><a className="primary" href="#zugang">Zugang ansehen</a></div></section>)}
+      {ready && access && session && page!=='widget' && (page==='vehicles' ?
         <div className="layout"><div><Catalog key={full?'full':'demo'} c={c} base={full?c.vehicleBase:c.demoVehicleBase}/></div>
         <aside><AccessCard access={access} refreshAccess={refreshAccess} demo={demo}/></aside></div> :
         <div className="layout layout-access"><Packages c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing}/>
@@ -74,6 +77,7 @@ function App() {
 }
 
 function EmailEntry({c}) {
+  const [mode,setMode]=useState('link');
   const [email,setEmail]=useState('');
   const [sent,setSent]=useState(false);
   const [demoLink,setDemoLink]=useState(null);
@@ -86,9 +90,11 @@ function EmailEntry({c}) {
     catch(e){setError(e.message);}finally{setBusy(false);}
   }
   return <div className="login-grid"><div className="login-intro"><Kicker>Bestandskunden</Kicker>
-    <ol className="intro-steps">{[['Anmelden','Per Link, ohne Passwort und ohne neue Registrierung.'],['Ausprobieren','Fahrzeug wählen, Serie und Stage vergleichen.'],['Paket buchen','Auf Rechnung. Freischaltung nach Bestätigung.']].map(([t,d],i)=><li key={t}><span>0{i+1}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol></div>
+    <ol className="intro-steps">{[['Anmelden','Per Link oder mit deinem Passwort. Keine neue Registrierung.'],['Ausprobieren','Fahrzeug wählen, Serie und Stage vergleichen.'],['Paket buchen','Auf Rechnung. Freischaltung nach Bestätigung.']].map(([t,d],i)=><li key={t}><span>0{i+1}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol></div>
   <section className="panel login accent"><div className="pad">
-    <Kicker>Anmeldung</Kicker><h2 className="card-title">Mit E-Mail anmelden</h2>
+    <Kicker>Anmeldung</Kicker>
+    <div className="tabs" role="tablist"><button type="button" role="tab" aria-selected={mode==='link'} onClick={()=>setMode('link')}>Anmeldelink</button><button type="button" role="tab" aria-selected={mode==='password'} onClick={()=>setMode('password')}>Passwort</button></div>
+    {mode==='password'?<PasswordLogin c={c}/>:<><h2 className="card-title">Mit E-Mail anmelden</h2>
     <p>Gib die E-Mail-Adresse ein, die bei TuningFiles hinterlegt ist.</p>
     <form onSubmit={send}><label htmlFor="login-email">E-Mail-Adresse</label>
       <input id="login-email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={e=>{setEmail(e.target.value);setSent(false);setDemoLink(null);}} placeholder="name@firma.de" disabled={busy}/>
@@ -97,7 +103,7 @@ function EmailEntry({c}) {
     <ErrorLine>{error}</ErrorLine>
     {sent&&<p role="status" className="notice"><b>Prüfe dein Postfach.</b> Wenn diese Adresse bei uns hinterlegt ist, erhältst du einen Anmeldelink per E-Mail.</p>}
     {demoLink&&<a className="primary block" href={demoLink} referrerPolicy="no-referrer">Demo-Anmeldelink öffnen</a>}
-    {c.localDemo&&<p className="hint">Lokale Demo-Adresse: <strong>demo@tuningfux.example</strong>. Es wird keine echte E-Mail verschickt.</p>}
+    {c.localDemo&&<p className="hint">Lokale Demo-Adresse: <strong>demo@tuningfux.example</strong>. Es wird keine echte E-Mail verschickt.</p>}</>}
   </div></section></div>;
 }
 function AccessCard({access,link=true,refreshAccess,demo}) {
@@ -113,7 +119,7 @@ function AccessCard({access,link=true,refreshAccess,demo}) {
     <p>{pending?'Sobald die Verwaltung bestätigt hat, kannst du dein Paket konfigurieren. Du bekommst den Link dann auch per E-Mail.':active?'Dein Zugang ist bestätigt und mit deinem Kundenkonto verknüpft.':'Du siehst die Demo mit Beispieldaten. Für die volle Datenbank buchst du ein Zugangspaket.'}</p>
     {until && <p className="until">Gültig bis {until}</p>}
     {pending&&!access.configurationUrl&&<span className="locked"><Lock/> Konfiguration gesperrt</span>}
-    {access.configurationUrl&&<div className="configuration"><a className="primary block" href={access.configurationUrl} rel="noreferrer">Paket konfigurieren</a>
+    {access.configurationUrl&&<div className="configuration"><a className="primary block" href={access.configurationUrl} rel="noreferrer">Widget konfigurieren</a>
       {access.configuration?.emailStatus==='sent'&&<p className="hint">Den Konfigurationslink hast du auch per E-Mail bekommen.</p>}
       {demo&&<p className="hint">Das ist eine Vorschau des Links. Es wurde keine E-Mail verschickt.</p>}</div>}
     {pending&&<button className="secondary block refresh-access" onClick={refresh} disabled={loading}>{loading?'Status wird geladen …':'Status aktualisieren'}</button>}
@@ -121,6 +127,153 @@ function AccessCard({access,link=true,refreshAccess,demo}) {
     {link && !active && !pending && <a className="primary block" href="#zugang">Pakete ansehen</a>}
     {link && (active||pending) && <a className="secondary block" href="#zugang">Zugang ansehen</a>}
   </div></section>;
+}
+
+function PasswordLogin({c}) {
+  const [email,setEmail]=useState('');
+  const [password,setPassword]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  async function submit(e) {
+    e.preventDefault(); if(busy)return;
+    setBusy(true);setError('');
+    try {await api.passwordLogin(c,email,password);location.reload();}
+    catch(err){setError(err.message);setBusy(false);}
+  }
+  return <><h2 className="card-title">Mit Passwort anmelden</h2>
+    <p>Das Passwort vergibst du nach der ersten Anmeldung per Link unter „Widget“.</p>
+    <form onSubmit={submit}>
+      <label htmlFor="pw-email">E-Mail-Adresse</label>
+      <input id="pw-email" type="email" autoComplete="username" maxLength={254} required value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@firma.de" disabled={busy}/>
+      <label htmlFor="pw-password">Passwort</label>
+      <input id="pw-password" type="password" autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)} disabled={busy}/>
+      <button className="primary block" type="submit" disabled={busy}>{busy?'Wird geprüft …':'Anmelden'}</button>
+    </form>
+    <ErrorLine>{error}</ErrorLine></>;
+}
+
+function PasswordForm({c,session,onDone,change=false}) {
+  const [pw,setPw]=useState('');
+  const [pw2,setPw2]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [done,setDone]=useState(false);
+  async function submit(e) {
+    e.preventDefault(); if(busy)return;
+    setError('');setDone(false);
+    if(pw.length<10)return setError('Das Passwort muss mindestens 10 Zeichen lang sein.');
+    if(pw!==pw2)return setError('Die beiden Passwörter stimmen nicht überein.');
+    setBusy(true);
+    try {await api.setPassword(c,session,pw);setPw('');setPw2('');setDone(true);onDone?.();}
+    catch(err){setError(err.message);}finally{setBusy(false);}
+  }
+  return <form className="wform" onSubmit={submit}>
+    <Field label={change?'Neues Passwort':'Passwort'} hint="Mindestens 10 Zeichen."><input type="password" autoComplete="new-password" value={pw} onChange={e=>setPw(e.target.value)} disabled={busy} required/></Field>
+    <Field label="Passwort wiederholen"><input type="password" autoComplete="new-password" value={pw2} onChange={e=>setPw2(e.target.value)} disabled={busy} required/></Field>
+    <ErrorLine>{error}</ErrorLine>
+    {done&&change&&<p className="notice" role="status">Passwort geändert.</p>}
+    <button className={change?'secondary block':'primary block'} type="submit" disabled={busy}>{busy?'Wird gespeichert …':change?'Passwort ändern':'Passwort speichern'}</button>
+  </form>;
+}
+
+const Field = ({label,hint,error,children,wide}) => <label className={'field'+(wide?' wide':'')+(error?' invalid':'')}><span className="field-label">{label}</span>{children}{hint&&!error&&<span className="field-hint">{hint}</span>}{error&&<span className="field-error">{error}</span>}</label>;
+const Check = ({label,checked,onChange,hint}) => <label className="check"><input type="checkbox" checked={Boolean(checked)} onChange={e=>onChange(e.target.checked)}/><span><b>{label}</b>{hint&&<small>{hint}</small>}</span></label>;
+
+function Snippet({title,code}) {
+  const [copied,setCopied]=useState(false);
+  async function copy(){try{await navigator.clipboard.writeText(code);setCopied(true);setTimeout(()=>setCopied(false),2000);}catch{}}
+  return <div className="snippet"><div className="snippet-head"><b>{title}</b><button type="button" className="link-btn" onClick={copy}>{copied?'Kopiert':'Kopieren'}</button></div><pre><code>{code}</code></pre></div>;
+}
+
+const COLORS=[['primaryColor','Primärfarbe'],['backgroundColor','Hintergrund'],['textColor','Text'],['selectBackgroundColor','Auswahlfeld'],['selectOpenBackgroundColor','Auswahlfeld offen / Hover']];
+const FORM_FIELDS=[['showPhone','Telefon anzeigen'],['phoneRequired','Telefon ist Pflichtfeld'],['showEmail','E-Mail anzeigen'],['emailRequired','E-Mail ist Pflichtfeld'],['showLicensePlate','Kennzeichen anzeigen'],['showFinVin','FIN/VIN anzeigen'],['showMileage','Kilometerstand anzeigen']];
+
+function WidgetPage({c,session,onSession}) {
+  const [data,setData]=useState(null);
+  const [values,setValues]=useState(null);
+  const [errors,setErrors]=useState({});
+  const [problem,setProblem]=useState('');
+  const [needsPassword,setNeedsPassword]=useState(!session.hasPassword);
+  const [busy,setBusy]=useState(false);
+  const [saved,setSaved]=useState(false);
+  const [dirty,setDirty]=useState(false);
+  function load() {
+    setProblem('');
+    api.getWidget(c).then(d=>{setData(d);setValues(d.values);setDirty(false);setNeedsPassword(false);},e=>{if(e.passwordRequired)setNeedsPassword(true);else setProblem(e.message);});
+  }
+  useEffect(()=>{if(!needsPassword)load();},[needsPassword]);
+  function set(key,value){setValues(v=>({...v,[key]:value}));setErrors(x=>({...x,[key]:undefined}));setSaved(false);setDirty(true);}
+  async function save(e) {
+    e.preventDefault(); if(busy)return;
+    setBusy(true);setProblem('');setSaved(false);
+    try {const d=await api.saveWidget(c,session,values);setData(d);setValues(d.values);setErrors({});setSaved(true);setDirty(false);}
+    catch(err){setProblem(err.message);setErrors(err.fields||{});}finally{setBusy(false);}
+  }
+  if(needsPassword) return <div className="layout"><section className="panel accent"><div className="pad">
+    <Kicker>Schritt 1</Kicker><h2 className="card-title">Passwort vergeben</h2>
+    <p>Für die Widget-Konfiguration vergibst du einmalig ein Passwort. Damit meldest du dich künftig auch ohne Link an, hier und im Widget-Bereich auf portal.dct-files.de.</p>
+    <PasswordForm c={c} session={session} onDone={()=>{onSession({...session,hasPassword:true});setNeedsPassword(false);}}/>
+  </div></section><aside/></div>;
+  if(!values) return <section className="panel"><div className="pad">{problem?<><ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={load}>Erneut versuchen</button></>:<p role="status">Widget wird geladen …</p>}</div></section>;
+  const v=values, err=errors;
+  const text=(k,label,props={})=><Field label={label} error={err[k]} {...props}><input type={props.type||'text'} value={v[k]??''} onChange={e=>set(k,e.target.value)} maxLength={props.max||255} placeholder={props.placeholder}/></Field>;
+  const area=(k,label,props={})=><Field label={label} error={err[k]} wide hint={props.hint}><textarea rows={props.rows||4} value={v[k]??''} onChange={e=>set(k,e.target.value)} className={props.mono?'mono':''} placeholder={props.placeholder}/></Field>;
+  return <div className="layout">
+    <form className="widget-form" onSubmit={save}>
+      <section className="panel"><PanelTitle>Allgemein</PanelTitle><div className="pad">
+        <Check label="Widget aktiv" hint="Nur aktive Widgets werden auf deiner Website angezeigt." checked={v.active} onChange={x=>set('active',x)}/>
+        <div className="wgrid">{text('title','Titel')}{text('subtitle','Untertitel')}{text('buttonText','Button-Text',{max:100})}</div>
+      </div></section>
+      <section className="panel"><PanelTitle>Anfragen</PanelTitle><div className="pad">
+        <fieldset className="radios"><legend className="field-label">Anfragen gehen an</legend>
+          {data.choices.recipientEmailMode.map(o=><label key={o.value} className="radio"><input type="radio" name="recipient" checked={v.recipientEmailMode===o.value} onChange={()=>set('recipientEmailMode',o.value)}/><span>{o.value==='customer'?<>{o.label} <small>({data.customerEmail})</small></>:o.label}</span></label>)}
+        </fieldset>
+        {v.recipientEmailMode==='custom'&&<div className="wgrid">{text('customRecipientEmail','Empfänger-E-Mail',{type:'email'})}</div>}
+        <div className="wgrid">{text('successTitle','Titel nach dem Absenden')}{text('redirectAfterSubmit','Weiterleitung nach dem Absenden',{type:'url',max:500,placeholder:'https://'})}</div>
+        {area('successMessage','Nachricht nach dem Absenden',{rows:3})}
+      </div></section>
+      <section className="panel"><PanelTitle>Design</PanelTitle><div className="pad">
+        <div className="wgrid">
+          <Field label="Layout" error={err.templateVariant}><select value={v.templateVariant} onChange={e=>set('templateVariant',e.target.value)}>{data.choices.templateVariant.map(o=><option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
+          <Field label="Höhe im iFrame (Pixel)" error={err.iframeHeight}><input type="number" min={320} max={4000} step={10} value={v.iframeHeight} onChange={e=>set('iframeHeight',e.target.value===''?'':Number(e.target.value))}/></Field>
+        </div>
+        <div className="colors">{COLORS.map(([k,label])=><Field key={k} label={label} error={err[k]}><span className="color"><input type="color" value={/^#[0-9a-f]{6}$/i.test(v[k])?v[k]:'#000000'} onChange={e=>set(k,e.target.value)} aria-label={label+' wählen'}/><input type="text" value={v[k]} onChange={e=>set(k,e.target.value)} maxLength={7}/></span></Field>)}</div>
+        <fieldset className="radios"><legend className="field-label">Farbe der Fahrzeugtyp-Icons</legend>
+          {data.choices.typeIconColor.map(o=><label key={o.value} className="radio"><input type="radio" name="icon" checked={v.typeIconColor===o.value} onChange={()=>set('typeIconColor',o.value)}/><span>{o.label}</span></label>)}
+        </fieldset>
+        <Check label="Leistungsdiagramm anzeigen" checked={v.showPerformanceChart} onChange={x=>set('showPerformanceChart',x)}/>
+        {area('customCss','Eigenes CSS',{rows:5,mono:true,hint:'Optional. Wird zusätzlich im Widget geladen.'})}
+      </div></section>
+      <section className="panel"><PanelTitle>Formularfelder</PanelTitle><div className="pad"><div className="checks">
+        {FORM_FIELDS.map(([k,label])=><Check key={k} label={label} checked={v[k]} onChange={x=>set(k,x)}/>)}
+      </div></div></section>
+      <section className="panel"><PanelTitle>Datenschutz und Sicherheit</PanelTitle><div className="pad">
+        <Check label="Datenschutz-Checkbox ist Pflicht" checked={v.privacyRequired} onChange={x=>set('privacyRequired',x)}/>
+        <div className="wgrid">{text('privacyUrl','Link zur Datenschutzerklärung',{type:'url',max:500,placeholder:'https://'})}</div>
+        {area('privacyTextHtml','Text an der Datenschutz-Checkbox',{rows:3,hint:'Optional, HTML erlaubt.'})}
+        {area('allowedDomains','Erlaubte Domains',{rows:3,placeholder:'meine-website.de\nwww.meine-website.de',hint:'Eine Domain pro Zeile. Leer lassen, um das Widget überall zu erlauben.'})}
+        <Check label="Tracking-Events senden" checked={v.sendTrackingEvents} onChange={x=>set('sendTrackingEvents',x)}/>
+      </div></section>
+      <div className="savebar">
+        <div role="status">{problem?<ErrorLine>{problem}</ErrorLine>:saved?<span className="ok"><Tick/> Gespeichert. Das Widget auf deiner Website ist aktualisiert.</span>:dirty?<span className="hint">Ungespeicherte Änderungen</span>:null}</div>
+        <button className="primary" type="submit" disabled={busy||!dirty}>{busy?'Wird gespeichert …':'Änderungen speichern'}</button>
+      </div>
+    </form>
+    <aside>
+      <section className="panel accent"><div className="pad">
+        <Kicker>Einbinden</Kicker><h3 className="card-title">Widget auf deine Website</h3>
+        <span className={'badge '+(data.values.active?'badge-green':'badge-red')}>{data.values.active?'Aktiv':'Deaktiviert'}</span>
+        <p>Füge einen der beiden Codes dort in deine Website ein, wo das Widget erscheinen soll.</p>
+        <Snippet title="JavaScript (empfohlen)" code={data.javascriptSnippet}/>
+        <Snippet title="iFrame" code={data.iframeSnippet}/>
+        <a className="secondary block" href={data.previewUrl} target="_blank" rel="noopener noreferrer">Vorschau öffnen</a>
+      </div></section>
+      <section className="panel"><div className="pad">
+        <Kicker>Konto</Kicker><h3 className="card-title">Passwort ändern</h3>
+        <PasswordForm c={c} session={session} change/>
+      </div></section>
+    </aside>
+  </div>;
 }
 
 function Catalog({c,base}) {

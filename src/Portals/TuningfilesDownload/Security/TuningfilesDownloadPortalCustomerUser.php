@@ -6,8 +6,9 @@ namespace App\Portals\TuningfilesDownload\Security;
 
 use App\Entity\Kunde;
 use App\Portals\Common\Security\PortalCustomerUserInterface;
+use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 
-final class TuningfilesDownloadPortalCustomerUser implements PortalCustomerUserInterface
+final class TuningfilesDownloadPortalCustomerUser implements PortalCustomerUserInterface, PasswordAuthenticatedUserInterface
 {
     public function __construct(
         private readonly Kunde $customer,
@@ -40,5 +41,11 @@ final class TuningfilesDownloadPortalCustomerUser implements PortalCustomerUserI
     public function getLastLoginTimestamp(): string
     {
         return (string) ($this->customer->getLastLoginAt()?->getTimestamp() ?? 0);
+    }
+
+    /** Gleiches Passwort wie für /kunden-widget auf portal.dct-files.de. */
+    public function getPassword(): ?string
+    {
+        return $this->customer->getPasswort();
     }
 }

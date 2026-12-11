@@ -5,6 +5,7 @@ security:
         App\Portals\Chiptuningfile\Security\PortalCustomerUser: 'auto'
         App\Portals\Srfile\Security\SrfilePortalCustomerUser: 'auto'
         App\Portals\No1tuningfiles\Security\No1tuningfilesPortalCustomerUser: 'auto'
+        App\Portals\TuningfilesDownload\Security\TuningfilesDownloadPortalCustomerUser: 'auto'
 
     providers:
         app_user_provider:

@@ -1,4 +1,4 @@
-const keys = ['session','packages','access','bookings','vehicleBase','loginRequest','demoVehicleBase'];
+const keys = ['session','packages','access','bookings','vehicleBase','loginRequest','demoVehicleBase','widget','password','passwordLogin'];
 const allowed = /^\/[a-zA-Z0-9._~/-]+$/;
 
 export class ApiError extends Error {
@@ -80,7 +80,7 @@ export const getSession = async c => {
   if (s.authenticated !== true || typeof s.displayName !== 'string') throw new ApiError(401,'Bitte melde dich mit deinem bestehenden Konto an.');
   const billing=s.billing && typeof s.billing.recipient==='string' && Array.isArray(s.billing.lines) ?
     {recipient:s.billing.recipient,lines:s.billing.lines.filter(x=>typeof x==='string')} : null;
-  return {displayName:s.displayName,billing,csrfToken:typeof s.csrfToken === 'string' ? s.csrfToken : null};
+  return {displayName:s.displayName,billing,hasPassword:s.hasPassword===true,csrfToken:typeof s.csrfToken === 'string' ? s.csrfToken : null};
 };
 export const getAccess = async c => {
   const s = object(await json(c.access));
@@ -90,6 +90,7 @@ export const getAccess = async c => {
 export function configurationDestination(access,origins=[]) {
   const part=access.configuration;
   if(access.status!=='active'||access.invoiceApproval!=='confirmed'||part?.status!=='ready'||typeof part.url!=='string')return null;
+  if(part.url==='/widget')return '#widget';
   try {return endpoint(part.url);} catch {}
   try {
     const url=new URL(part.url);
@@ -140,3 +141,22 @@ export function normalizeBooking(raw) {
 }
 
 export const getBookings = async (c,signal) => list(await json(c.bookings,{signal}),'bookings').map(normalizeBooking);
+
+/** Schreibende Anfrage mit JSON-Antwort; Fehlertexte und Feldfehler kommen vom Server. */
+async function send(url,method,body,csrfToken=null) {
+  const headers={Accept:'application/json','Content-Type':'application/json'};
+  if(csrfToken)headers['X-CSRF-Token']=csrfToken;
+  const resp=await fetch(endpoint(url),{method,credentials:'same-origin',cache:'no-store',redirect:'error',headers,body:JSON.stringify(body)});
+  const data=resp.headers.get('content-type')?.includes('json')?await resp.json().catch(()=>null):null;
+  if(!resp.ok){const e=new ApiError(resp.status,typeof data?.error==='string'?data.error:'Die Anfrage konnte nicht abgeschlossen werden.');e.fields=data?.fields&&typeof data.fields==='object'?data.fields:{};e.passwordRequired=data?.passwordRequired===true;throw e;}
+  return data;
+}
+export const passwordLogin=(c,email,password)=>send(c.passwordLogin,'POST',{email:email.trim(),password});
+export const setPassword=(c,s,password)=>send(c.password,'POST',{password},s.csrfToken);
+export async function getWidget(c) {
+  const resp=await fetch(endpoint(c.widget),{credentials:'same-origin',cache:'no-store',redirect:'error',headers:{Accept:'application/json'}});
+  const data=resp.headers.get('content-type')?.includes('json')?await resp.json().catch(()=>null):null;
+  if(!resp.ok){const e=new ApiError(resp.status,typeof data?.error==='string'?data.error:'Das Widget konnte nicht geladen werden.');e.passwordRequired=data?.passwordRequired===true;throw e;}
+  return object(data);
+}
+export const saveWidget=(c,s,values)=>send(c.widget,'PUT',{values},s.csrfToken);

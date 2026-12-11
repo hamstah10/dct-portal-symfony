@@ -57,6 +57,7 @@ final class PortalApiController extends AbstractController
         return $this->private([
             'authenticated' => true,
             'displayName' => $person !== '' ? $person : ($company !== '' ? $company : (string) $customer->getEmail()),
+            'hasPassword' => (string) $customer->getPasswort() !== '',
             'csrfToken' => $this->csrfTokenManager->getToken(self::CSRF_ID)->getValue(),
             'billing' => ['recipient' => $company !== '' ? $company : ($person !== '' ? $person : (string) $customer->getEmail()), 'lines' => $lines],
         ]);

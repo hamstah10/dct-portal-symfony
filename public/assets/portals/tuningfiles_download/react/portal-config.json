@@ -6,5 +6,8 @@
   "vehicleBase": "/api/portal/fahrzeuge",
   "loginRequest": "/api/portal/anmeldelink",
   "demoVehicleBase": "/api/portal/demo-fahrzeuge",
-  "configurationOrigins": []
+  "configurationOrigins": [],
+  "widget": "/api/portal/widget",
+  "password": "/api/portal/passwort",
+  "passwordLogin": "/api/portal/passwort-anmeldung"
 }
