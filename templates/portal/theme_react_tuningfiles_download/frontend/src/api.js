@@ -136,6 +136,9 @@ export function normalizeBooking(raw) {
     priceLabel:typeof b.priceLabel==='string'?b.priceLabel:'',
     durationLabel:typeof b.durationLabel==='string'?b.durationLabel:'',
     createdAt:typeof b.createdAt==='string'?b.createdAt:null,
+    validFrom:typeof b.validFrom==='string'?b.validFrom:null,
+    validUntil:typeof b.validUntil==='string'?b.validUntil:null,
+    widgetId:Number.isInteger(b.widgetId)&&b.widgetId>0?b.widgetId:null,
     paymentStatus:['unpaid','paid','cancelled'].includes(b.paymentStatus)?b.paymentStatus:null,
     invoice};
 }

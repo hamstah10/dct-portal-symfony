@@ -34,13 +34,6 @@ final class PortalAboService
     /** @return list<array<string, mixed>> */
     public function packages(Kunde $customer): array
     {
-        $open = [];
-        foreach ($this->abos($customer) as $abo) {
-            if ($this->isOpen($abo) && $abo->getPreisstaffel()?->getId() !== null) {
-                $open[$abo->getPreisstaffel()->getId()] = true;
-            }
-        }
-
         $rows = [];
         foreach ($this->entityManager->getRepository(AboAuswahl::class)->findBy(['aktiv' => true], ['id' => 'ASC']) as $auswahl) {
             $staffeln = $auswahl->getPreisstaffeln()->toArray();
@@ -62,7 +55,7 @@ final class PortalAboService
                     'priceLabel' => $this->money($staffel->getPreisMonatlich()) . ' / Monat',
                     'durationLabel' => $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit',
                     'features' => $features,
-                    'bookable' => !isset($open[$staffel->getId()]),
+                    'bookable' => true,
                 ];
             }
         }
@@ -143,12 +136,6 @@ final class PortalAboService
         if (!$staffel instanceof AboAuswahlPreisstaffel || !$staffel->getAboAuswahl()?->isAktiv()) {
             return [422, 'Dieses Paket kann nicht gebucht werden.'];
         }
-        foreach ($this->abos($customer) as $abo) {
-            if ($this->isOpen($abo) && $abo->getPreisstaffel()?->getId() === $staffel->getId()) {
-                return [409, 'Eine Buchung für dieses Paket ist bereits vorhanden.'];
-            }
-        }
-
         $start = new \DateTimeImmutable();
         $abo = (new Abo())
             ->setKunde($customer)
@@ -228,6 +215,9 @@ final class PortalAboService
             'priceLabel' => $staffel ? $this->money($staffel->getPreisMonatlich()) . ' / Monat' : $this->money($abo->getPreis()),
             'durationLabel' => $staffel ? $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit' : '',
             'createdAt' => $abo->getCreatedAt()?->format(\DATE_ATOM),
+            'validFrom' => $abo->getStartDatum()?->format(\DATE_ATOM),
+            'validUntil' => $abo->getEndDatum()?->format(\DATE_ATOM),
+            'widgetId' => $status === 'active' ? $this->widgetService->linkedWidgetId($abo) : null,
             'paymentStatus' => $invoice['paymentStatus'] ?? null,
             'invoice' => $invoice === null ? null : [
                 'number' => $invoice['number'],

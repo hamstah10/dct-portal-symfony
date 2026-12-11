@@ -6,7 +6,18 @@ import './style.css';
 const STATUS = {inactive:'Nicht freigeschaltet',pending:'Wartet auf Freigabe',active:'Aktiv',expired:'Abgelaufen',revoked:'Gesperrt'};
 const LABELS = ['Fahrzeugtyp','Hersteller','Baureihe','Modell','Motor'];
 const formatNumber = new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
-function pageFromHash() { return location.hash === '#zugang' ? 'access' : location.hash === '#widget' ? 'widget' : 'vehicles'; }
+function pageFromHash() {
+  const h=location.hash;
+  if(h==='#buchungen'||h==='#zugang')return 'bookings';
+  if(h==='#buchen')return 'book';
+  if(h.startsWith('#widget'))return 'widget';
+  return 'vehicles';
+}
+function widgetFromHash() { const m=/^#widget\/(\d+)$/.exec(location.hash); return m?Number(m[1]):null; }
+const HERO={vehicles:['Chiptuning-Datenbank','Fahrzeuge, Motoren und Leistungsstufen auf einen Blick.'],
+  bookings:['Meine Buchungen','Alle deine Pakete mit Laufzeit, Status und Rechnung.'],
+  book:['Paket buchen','Wähle ein Paket und buche auf Rechnung. Du kannst beliebig viele Pakete buchen.'],
+  widget:['Website-Widget','Fahrzeugdatenbank mit Anfrageformular für deine Website. Gestalte das Widget und kopiere den Einbettungscode.']};
 function date(v) { const d = new Date(v ?? NaN); return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('de-DE'); }
 const Logo = () => <img className="logo" src={import.meta.env.BASE_URL+'logo.png'} alt="TuningFiles-Download.com"/>;
 const Lock = () => <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>;
@@ -44,33 +55,35 @@ function App() {
   },[]);
   const demo = c?.localDemo === true;
   const full = access?.status === 'active' && access?.invoiceApproval === 'confirmed';
-  const step = full ? 4 : access?.status === 'pending' ? 3 : choosing ? 2 : page === 'access' ? 1 : 0;
-  async function refreshAccess(){setAccess(await api.getAccess(c));}
+  const step = access?.status === 'pending' ? 3 : choosing ? 2 : page === 'book' ? 1 : 0;
+  const [version,setVersion]=useState(0);
+  async function refreshAccess(){setAccess(await api.getAccess(c));setVersion(v=>v+1);}
   return <>
     <header className="header"><div className="header-inner">
       <a className="brand" href="#datenbank" aria-label="TuningFiles Kundenportal"><Logo/></a>
-      {session&&<nav aria-label="Portal"><a href="#datenbank" aria-current={page==='vehicles'?'page':undefined}>Fahrzeugdatenbank</a><a href="#zugang" aria-current={page==='access'?'page':undefined}>Mein Zugang</a>{full&&<a href="#widget" aria-current={page==='widget'?'page':undefined}>Widget</a>}</nav>}
+      {session&&<nav aria-label="Portal"><a href="#datenbank" aria-current={page==='vehicles'?'page':undefined}>Fahrzeugdatenbank</a><a href="#buchungen" aria-current={page==='bookings'?'page':undefined}>Meine Buchungen</a><a href="#buchen" aria-current={page==='book'?'page':undefined}>Buchen</a>{full&&<a href="#widget" aria-current={page==='widget'?'page':undefined}>Widget</a>}</nav>}
       {!session && <span className="brand-tag">Kundenportal</span>}
       {session && <span className="account" title={session.displayName}>{session.displayName.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}</span>}
     </div></header>
     <main>
-      {session && ready && access && <Stepper current={step}/>}
+      {session && ready && access && !full && <Stepper current={step}/>}
       <section className="hero"><div className="hero-content">
         {session && (demo || (page==='vehicles'&&!full)) && <span className="badge badge-solid">Demo · Beispieldaten</span>}
-        <div className="hero-copy"><h1>{!session||page==='vehicles'?'Chiptuning-Datenbank':page==='widget'?'Website-Widget':'Mein Zugang'}</h1><p>{!session?'Melde dich mit deinem bestehenden TuningFiles-Kundenkonto an.':page==='vehicles'?'Fahrzeuge, Motoren und Leistungsstufen auf einen Blick.':page==='widget'?'Fahrzeugdatenbank mit Anfrageformular für deine Website. Gestalte das Widget und kopiere den Einbettungscode.':'Wähle dein Zugangspaket, buche auf Rechnung und konfiguriere nach der Freigabe.'}</p></div>
+        <div className="hero-copy"><h1>{session?HERO[page][0]:HERO.vehicles[0]}</h1><p>{session?HERO[page][1]:'Melde dich mit deinem bestehenden TuningFiles-Kundenkonto an.'}</p></div>
       </div></section>
       {!ready && <p className="message" role="status">Portal wird geladen …</p>}
       {ready&&c&&loginNeeded&&<EmailEntry c={c}/>}
       {ready && problem && !loginNeeded && <section className="panel"><PanelTitle>Portal nicht verfügbar</PanelTitle><div className="pad">
         <ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={refresh}>Erneut versuchen</button>
       </div></section>}
-      {ready && access && session && page==='widget' && (full ? <WidgetPage c={c} session={session} onSession={setSession}/> :
-        <section className="panel"><div className="pad"><p>Das Widget steht nach der Freigabe deines Pakets bereit.</p><a className="primary" href="#zugang">Zugang ansehen</a></div></section>)}
-      {ready && access && session && page!=='widget' && (page==='vehicles' ?
-        <div className="layout"><div><Catalog key={full?'full':'demo'} c={c} base={full?c.vehicleBase:c.demoVehicleBase}/></div>
-        <aside><AccessCard access={access} refreshAccess={refreshAccess} demo={demo}/></aside></div> :
-        <div className="layout layout-access"><Packages c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing}/>
-        <aside><AccessCard access={access} link={false} refreshAccess={refreshAccess} demo={demo}/></aside></div>)}
+      {ready && access && session && page==='widget' && (full ? <WidgetPage key={location.hash} c={c} session={session} onSession={setSession} initial={widgetFromHash()}/> :
+        <section className="panel"><div className="pad"><p>Das Widget steht nach der Freigabe deines Pakets bereit.</p><a className="primary" href="#buchungen">Meine Buchungen</a></div></section>)}
+      {ready && access && session && page==='vehicles' && <div className="layout"><div><Catalog key={full?'full':'demo'} c={c} base={full?c.vehicleBase:c.demoVehicleBase}/></div>
+        <aside><SummaryCard c={c} version={version}/></aside></div>}
+      {ready && access && session && page==='bookings' && <div className="layout"><div><BookingOverview c={c} demo={demo} version={version}/></div>
+        <aside><SummaryCard c={c} version={version} bookLink/></aside></div>}
+      {ready && access && session && page==='book' && <div className="layout layout-access"><Packages c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing}/>
+        <aside><SummaryCard c={c} version={version}/></aside></div>}
       <footer><span><b>TuningFiles</b> <i>·</i> Kundenportal</span><span>{demo ? 'Fahrzeugdatenbank · DEMO' : 'Fahrzeugdatenbank'}</span></footer>
     </main>
   </>;
@@ -188,7 +201,7 @@ function Snippet({title,code}) {
 const COLORS=[['primaryColor','Primärfarbe'],['backgroundColor','Hintergrund'],['textColor','Text'],['selectBackgroundColor','Auswahlfeld'],['selectOpenBackgroundColor','Auswahlfeld offen / Hover']];
 const FORM_FIELDS=[['showPhone','Telefon anzeigen'],['phoneRequired','Telefon ist Pflichtfeld'],['showEmail','E-Mail anzeigen'],['emailRequired','E-Mail ist Pflichtfeld'],['showLicensePlate','Kennzeichen anzeigen'],['showFinVin','FIN/VIN anzeigen'],['showMileage','Kilometerstand anzeigen']];
 
-function WidgetPage({c,session,onSession}) {
+function WidgetPage({c,session,onSession,initial=null}) {
   const [widgets,setWidgets]=useState(null);
   const [selected,setSelected]=useState(null);
   const [data,setData]=useState(null);
@@ -202,7 +215,7 @@ function WidgetPage({c,session,onSession}) {
   function fail(e){if(e.passwordRequired)setNeedsPassword(true);else setProblem(e.message);}
   function loadList() {
     setProblem('');
-    api.getWidgets(c).then(list=>{setWidgets(list);setNeedsPassword(false);setSelected(cur=>list.some(w=>w.id===cur)?cur:list[0]?.id??null);},fail);
+    api.getWidgets(c).then(list=>{setWidgets(list);setNeedsPassword(false);setSelected(cur=>list.some(w=>w.id===cur)?cur:list.some(w=>w.id===initial)?initial:list[0]?.id??null);},fail);
   }
   function load() {
     if(!selected)return;
@@ -348,7 +361,7 @@ function Packages({c,session,access,refreshAccess,onChoosing}) {
   useEffect(()=>{load();},[c]);
   useEffect(()=>{onChoosing?.(Boolean(selected));return ()=>onChoosing?.(false);},[selected]);
   async function submit() {
-    if (!selected || !selected.bookable || inFlight.current || access.status==='pending') return;
+    if (!selected || !selected.bookable || inFlight.current) return;
     inFlight.current=true; setBusy(true); setProblem('');setNotice('');
     const p=selected;
     try {
@@ -369,22 +382,22 @@ function Packages({c,session,access,refreshAccess,onChoosing}) {
       <p className="hint">Aus deinem Kundenkonto.</p></div></div>
     <div className="panel accent"><div className="pad"><p>{session.demo?'Demo: Das Portal stellt eine Musterrechnung bereit. Es wird keine E-Mail verschickt.':'Du erhältst die Rechnung per E-Mail und kannst sie hier als PDF herunterladen.'}</p>
       <ErrorLine>{problem}</ErrorLine>
-      <button className="primary block" onClick={submit} disabled={busy||access.status==='pending'}>{busy?'Wird übermittelt …':'Auf Rechnung buchen'}</button>
+      <button className="primary block" onClick={submit} disabled={busy}>{busy?'Wird übermittelt …':'Auf Rechnung buchen'}</button>
       <button className="secondary block" onClick={()=>setSelected(null)} disabled={busy}>Anderes Paket wählen</button></div></div></div>
-  </section> : <><section className="panel"><PanelTitle>Zugangspakete</PanelTitle><div className="pad">
+  </section> : <><section className="panel"><PanelTitle>Pakete</PanelTitle><div className="pad">
     <p className="context">Für {session.displayName}</p>
     {!packages&&!loadProblem&&<p role="status">Pakete werden geladen …</p>}
     <ErrorLine>{loadProblem}</ErrorLine>{loadProblem&&<button className="secondary" onClick={load}>Erneut versuchen</button>}
     {packages?.length===0&&<p>Deine Verwaltung bietet derzeit keine Pakete an.</p>}
-    {receipt&&<div className="receipt"><h3 role="status"><Tick/> {notice}</h3><InvoiceActions booking={receipt} demo={session.demo}/></div>}
+    {receipt&&<div className="receipt"><h3 role="status"><Tick/> {notice}</h3><InvoiceActions booking={receipt} demo={session.demo}/><a className="secondary" href="#buchungen">Zu meinen Buchungen</a></div>}
     <ErrorLine>{problem}</ErrorLine>
     <div className="packages">{packages?.map(p=><article className="package" key={p.id}>
       <h3>{p.title}</h3>{p.description&&<p>{p.description}</p>}
       <strong className="price">{p.priceLabel}</strong>{p.durationLabel&&<p className="dur">{p.durationLabel}</p>}
       {p.features.length>0&&<ul>{p.features.map((f,i)=><li key={i}><Tick/>{f}</li>)}</ul>}
-      <button className="secondary block" type="button" disabled={!p.bookable||!session.csrfToken||access.status==='pending'||Boolean(notice)||busy} onClick={()=>{setSelected(p);setProblem('');}}>Paket auswählen</button>
+      <button className="secondary block" type="button" disabled={!p.bookable||!session.csrfToken||busy} onClick={()=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');}}>Paket auswählen</button>
     </article>)}</div>
-  </div></section><BookingHistory c={c} demo={session.demo} version={historyVersion+':'+access.status+':'+access.invoiceApproval}/></>}</div>;
+  </div></section></>}</div>;
 }
 function InvoiceActions({booking,demo}) {
   const invoice=booking.invoice;
@@ -421,4 +434,58 @@ function BookingHistory({c,demo,version}) {
     </article>)}
   </div></section>;
 }
+const BOOKING_STATUS={active:['Aktiv','badge-green'],pending:['Wartet auf Freigabe','badge-amber'],expired:['Abgelaufen','badge-red']};
+function useBookings(c,version) {
+  const [items,setItems]=useState(null);
+  const [problem,setProblem]=useState('');
+  const [attempt,setAttempt]=useState(0);
+  useEffect(()=>{
+    const controller=new AbortController(); setProblem('');
+    api.getBookings(c,controller.signal).then(r=>{if(!controller.signal.aborted)setItems(r);},e=>{if(!controller.signal.aborted)setProblem(e.message);});
+    return ()=>controller.abort();
+  },[c,version,attempt]);
+  return [items,problem,()=>setAttempt(a=>a+1)];
+}
+function period(b) { const a=date(b.validFrom), e=date(b.validUntil); return a&&e?a+' – '+e:a?'ab '+a:e?'bis '+e:''; }
+function daysLeft(v) { const d=new Date(v??NaN); return Number.isNaN(d.getTime())?null:Math.ceil((d-Date.now())/86400000); }
+
+function SummaryCard({c,version,bookLink=false}) {
+  const [items,problem,retry]=useBookings(c,version);
+  const active=items?.filter(b=>b.status==='active')??[];
+  const pending=items?.filter(b=>b.status==='pending')??[];
+  return <section className={'panel access'+(active.length?' accent':'')}><div className="pad">
+    <Kicker>Übersicht</Kicker>
+    {!items&&!problem&&<p role="status">Wird geladen …</p>}
+    {problem&&<><ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={retry}>Erneut versuchen</button></>}
+    {items&&<>
+      <div className="stats"><div><strong>{active.length}</strong><span>aktiv</span></div><div><strong>{pending.length}</strong><span>in Freigabe</span></div><div><strong>{items.length}</strong><span>gesamt</span></div></div>
+      {active.length===0&&pending.length===0&&<p>Du siehst die Demo mit Beispieldaten. Für die volle Datenbank buchst du ein Paket.</p>}
+      {[...active,...pending].length>0&&<ul className="mini">{[...active,...pending].map((b,i)=><li key={b.id??i}><span><b>{b.packageTitle||'Paket'}</b><small>{b.status==='pending'?'Wartet auf Freigabe':'bis '+date(b.validUntil)}</small></span>
+        <span className={'badge '+BOOKING_STATUS[b.status]?.[1]}>{b.status==='active'?(daysLeft(b.validUntil)??'')+' Tage':'Prüfung'}</span></li>)}</ul>}
+      {!bookLink&&<a className="secondary block" href="#buchungen">Alle Buchungen ansehen</a>}
+      <a className={(active.length?'secondary':'primary')+' block'} href="#buchen">Paket buchen</a>
+    </>}
+  </div></section>;
+}
+
+function BookingOverview({c,demo,version}) {
+  const [items,problem,retry]=useBookings(c,version);
+  return <section className="panel" aria-label="Meine Buchungen"><PanelTitle>Alle Buchungen</PanelTitle><div className="pad">
+    {!items&&!problem&&<p role="status">Buchungen werden geladen …</p>}
+    {problem&&<><ErrorLine>{problem}</ErrorLine><button className="secondary" onClick={retry}>Erneut versuchen</button></>}
+    {items?.length===0&&<><p>Du hast noch keine Buchungen.</p><a className="primary" href="#buchen">Paket buchen</a></>}
+    {items?.map((b,index)=>{const [label,cls]=BOOKING_STATUS[b.status]??['Unbekannt','badge-red'];const left=b.status==='active'?daysLeft(b.validUntil):null;
+      return <article className="booking" key={b.id??index}>
+      <div className="booking-head"><h3>{b.packageTitle||'Paket'}</h3><span className={'badge '+cls}>{label}</span></div>
+      <dl className="booking-facts">
+        <div><dt>Laufzeit</dt><dd>{period(b)||'–'}{b.durationLabel&&<small>{b.durationLabel}</small>}</dd></div>
+        <div><dt>{b.status==='active'?'Restlaufzeit':'Gebucht am'}</dt><dd>{b.status==='active'?(left!=null?left+' Tage':'unbefristet'):date(b.createdAt)||'–'}</dd></div>
+        <div><dt>Preis</dt><dd>{b.priceLabel||'–'}</dd></div>
+        <div><dt>Zahlung</dt><dd>{b.paymentStatus?<span className={'badge '+(b.paymentStatus==='paid'?'badge-green':b.paymentStatus==='cancelled'?'badge-red':'badge-amber')}>{{unpaid:'Rechnung offen',paid:'Bezahlt',cancelled:'Storniert'}[b.paymentStatus]}</span>:'–'}</dd></div>
+      </dl>
+      <div className="booking-actions"><InvoiceActions booking={b} demo={demo}/>{b.widgetId&&<a className="primary" href={'#widget/'+b.widgetId}>Widget konfigurieren</a>}</div>
+    </article>;})}
+  </div></section>;
+}
+
 createRoot(document.getElementById('root')).render(<App/>);

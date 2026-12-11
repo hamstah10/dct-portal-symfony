@@ -148,6 +148,11 @@ final class PortalWidgetService
         return null;
     }
 
+    public function linkedWidgetId(Abo $abo): ?int
+    {
+        return $this->linkedWidget($abo)?->getId();
+    }
+
     private function linkedWidget(Abo $abo): ?WebsiteWidgetConfig
     {
         if (!preg_match(self::MARKER, (string) $abo->getNotizen(), $m)) {
