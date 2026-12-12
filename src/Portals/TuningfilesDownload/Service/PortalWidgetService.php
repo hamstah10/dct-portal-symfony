@@ -20,6 +20,8 @@ final class PortalWidgetService
     /** Vorschau und Einbettung laufen unter der Buchungs-Domain. */
     private const MARKER = '/\[widget:(\d+)\]/';
 
+    private const DEFAULT_POOL_KEY = 'tfd_voll';
+
     private const WIDGET_BASE_URL = 'https://buchung.tuningfiles-download.com';
 
     /** @var array<string, array{0: string, 1?: int}> Feld => [Typ, Maximallänge] */
@@ -74,7 +76,7 @@ final class PortalWidgetService
         $customer = $abo->getKunde();
         $widget = $this->linkedWidget($abo);
         if ($widget instanceof WebsiteWidgetConfig) {
-            return $widget;
+            return $this->withDefaultPool($widget);
         }
 
         $linked = [];
@@ -100,6 +102,20 @@ final class PortalWidgetService
 
         $abo->setNotizen(rtrim((string) $abo->getNotizen()) . "\n[widget:" . $widget->getId() . ']');
         $this->entityManager->flush();
+
+        return $this->withDefaultPool($widget);
+    }
+
+    /** Ohne Datenbestand liefert die Widget-API 404; Buchungsportal-Widgets nutzen den vollen TFD-Bestand. */
+    private function withDefaultPool(WebsiteWidgetConfig $widget): WebsiteWidgetConfig
+    {
+        if (null === $widget->getVehicleDataPool()) {
+            $pool = $this->entityManager->getRepository(\App\Entity\VehicleDataPool::class)->findOneBy(['poolKey' => self::DEFAULT_POOL_KEY]);
+            if (null !== $pool) {
+                $widget->setVehicleDataPool($pool);
+                $this->entityManager->flush();
+            }
+        }
 
         return $widget;
     }

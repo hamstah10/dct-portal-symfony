@@ -456,6 +456,12 @@ JS;
             return true;
         }
 
+        // Aufrufe aus der Widget-Seite selbst (API, Anfrageformular) kommen vom eigenen Host;
+        // die Widget-Seite hat die Domain-Prüfung beim Laden bereits bestanden.
+        if ($host === strtolower($request->getHost())) {
+            return true;
+        }
+
         foreach ($patterns as $pattern) {
             if ($this->hostMatchesPattern($host, $pattern)) {
                 return true;
