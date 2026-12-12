@@ -2,6 +2,7 @@ import React, {useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {api} from './portal.js';
 import './style.css';
+import InfoPage from './info.jsx';
 
 const STATUS = {inactive:'Nicht freigeschaltet',pending:'Wartet auf Freigabe',active:'Aktiv',expired:'Abgelaufen',revoked:'Gesperrt'};
 const LABELS = ['Fahrzeugtyp','Hersteller','Baureihe','Modell','Motor'];
@@ -11,11 +12,12 @@ function pageFromHash() {
   if(h==='#buchungen'||h==='#zugang')return 'bookings';
   if(h==='#buchen'||h.startsWith('#buchen/'))return 'book';
   if(h.startsWith('#widget'))return 'widget';
-  return 'vehicles';
+  if(h==='#datenbank')return 'vehicles';
+  return 'info';
 }
 function groupFromHash() { const m=/^#buchen\/(\d+)$/.exec(location.hash); return m?Number(m[1]):null; }
 function widgetFromHash() { const m=/^#widget\/(\d+)$/.exec(location.hash); return m?Number(m[1]):null; }
-const HERO={vehicles:['Chiptuning-Datenbank','Fahrzeuge, Motoren und Leistungsstufen auf einen Blick.'],
+const HERO={info:['Info',''],vehicles:['Chiptuning-Datenbank','Fahrzeuge, Motoren und Leistungsstufen auf einen Blick.'],
   bookings:['Meine Buchungen','Alle deine Pakete mit Laufzeit, Status und Rechnung.'],
   book:['Paket buchen','Wähle ein Paket und buche auf Rechnung. Du kannst beliebig viele Pakete buchen.'],
   widget:['Website-Widget','Fahrzeugdatenbank mit Anfrageformular für deine Website. Gestalte das Widget und kopiere den Einbettungscode.']};
@@ -63,16 +65,16 @@ function App() {
   return <>
     <header className="header"><div className="header-inner">
       <a className="brand" href="#datenbank" aria-label="TuningFiles Kundenportal"><Logo/></a>
-      {session&&<nav aria-label="Portal"><a href="#datenbank" aria-current={page==='vehicles'?'page':undefined}>Fahrzeugdatenbank</a><a href="#buchungen" aria-current={page==='bookings'?'page':undefined}>Meine Buchungen</a><a href="#buchen" aria-current={page==='book'?'page':undefined}>Buchen</a>{full&&<a href="#widget" aria-current={page==='widget'?'page':undefined}>Widget</a>}</nav>}
+      {session&&<nav aria-label="Portal"><a href="#info" aria-current={page==='info'?'page':undefined}>Info</a><a href="#datenbank" aria-current={page==='vehicles'?'page':undefined}>Fahrzeugdatenbank</a><a href="#buchungen" aria-current={page==='bookings'?'page':undefined}>Meine Buchungen</a><a href="#buchen" aria-current={page==='book'?'page':undefined}>Buchen</a>{full&&<a href="#widget" aria-current={page==='widget'?'page':undefined}>Widget</a>}</nav>}
       {!session && <span className="brand-tag">Kundenportal</span>}
       {session && <span className="account" title={session.displayName}>{session.displayName.trim().split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()}</span>}
     </div></header>
     <main>
-      {session && ready && access && !full && <Stepper current={step}/>}
-      <section className="hero"><div className={"hero-content"+(session&&page==='book'&&groupFromHash()!=null?' with-back':'')}>
+      {session && ready && access && !full && page!=='info' && <Stepper current={step}/>}
+      {!(session&&page==='info')&&<section className="hero"><div className={"hero-content"+(session&&page==='book'&&groupFromHash()!=null?' with-back':'')}>
         {session && (demo || (page==='vehicles'&&!full)) && <span className="badge badge-solid">Demo · Beispieldaten</span>}
         {session&&page==='book'&&groupFromHash()!=null&&<a className="secondary back-btn" href="#buchen"><Icon name="back"/> Alle Pakete</a>}<div className="hero-copy"><h1>{session?HERO[page][0]:HERO.vehicles[0]}</h1><p>{session?HERO[page][1]:'Melde dich mit deinem bestehenden TuningFiles-Kundenkonto an.'}</p></div>
-      </div></section>
+      </div></section>}
       {!ready && <p className="message" role="status">Portal wird geladen …</p>}
       {ready&&c&&loginNeeded&&<EmailEntry c={c}/>}
       {ready && problem && !loginNeeded && <section className="panel"><PanelTitle>Portal nicht verfügbar</PanelTitle><div className="pad">
@@ -80,6 +82,7 @@ function App() {
       </div></section>}
       {ready && access && session && page==='widget' && (full ? <WidgetPage key={hash} c={c} session={session} onSession={setSession} initial={widgetFromHash()}/> :
         <section className="panel"><div className="pad"><p>Das Widget steht nach der Freigabe deines Pakets bereit.</p><a className="primary" href="#buchungen">Meine Buchungen</a></div></section>)}
+      {ready && access && session && page==='info' && <InfoPage full={full}/>}
       {ready && access && session && page==='vehicles' && <div className="layout"><div><Catalog key={full?'full':'demo'} c={c} base={full?c.vehicleBase:c.demoVehicleBase}/></div>
         <aside><SummaryCard c={c} version={version}/></aside></div>}
       {ready && access && session && page==='bookings' && <div className="layout"><div><BookingOverview c={c} demo={demo} version={version}/></div>
