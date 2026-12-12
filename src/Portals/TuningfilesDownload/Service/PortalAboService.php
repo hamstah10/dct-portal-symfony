@@ -43,28 +43,31 @@ final class PortalAboService
                 if ($staffel->getPreisEinrichtung() !== null && (float) $staffel->getPreisEinrichtung() > 0) {
                     $features[] = 'Einrichtung einmalig ' . $this->money($staffel->getPreisEinrichtung());
                 }
-                if ($staffel->getPreisJaehrlich() !== null && (float) $staffel->getPreisJaehrlich() > 0) {
-                    $features[] = 'Bei jährlicher Zahlung ' . $this->money($staffel->getPreisJaehrlich()) . ' / Monat';
+                $yearly = (float) $staffel->getPreisJaehrlich() > 0;
+                $base = $yearly ? (float) $staffel->getPreisJaehrlich() : (float) $staffel->getPreisMonatlich();
+                if ($yearly) {
+                    $features[] = 'Jährliche Zahlung';
                 }
                 $rabatt = $staffel->getRabatt();
                 if ($rabatt !== null) {
                     $features[] = $this->discountLabel($rabatt);
                 }
-                $features[] = 'Gesamt ' . $this->money($this->totalPrice($staffel)) . ' für ' . $this->months($staffel->getLaufzeitMonate());
+                $features[] = 'Gesamt ' . $this->money($this->totalPrice($staffel, $yearly)) . ' für ' . $this->months($staffel->getLaufzeitMonate());
 
                 $rows[] = [
                     'id' => self::PACKAGE_PREFIX . $staffel->getId(),
                     'groupId' => $auswahl->getId(),
                     'months' => $staffel->getLaufzeitMonate(),
-                    'monthly' => (float) $staffel->getPreisMonatlich(),
-                    'yearly' => (float) $staffel->getPreisJaehrlich() > 0 ? (float) $staffel->getPreisJaehrlich() : null,
+                    'monthly' => $base,
+                    'yearly' => null,
+                    'billing' => $yearly ? 'yearly' : 'monthly',
                     'setup' => (float) $staffel->getPreisEinrichtung(),
                     'discount' => $rabatt === null ? null : ['type' => $rabatt['art'] === 'prozent' ? 'percent' : 'months', 'value' => $rabatt['wert'], 'label' => $this->discountLabel($rabatt)],
-                    'monthlyAfterDiscount' => $rabatt !== null && $rabatt['art'] === 'prozent' ? round((float) $staffel->getPreisMonatlich() * (1 - $rabatt['wert'] / 100), 2) : (float) $staffel->getPreisMonatlich(),
-                    'total' => (float) $this->totalPrice($staffel),
+                    'monthlyAfterDiscount' => $rabatt !== null && $rabatt['art'] === 'prozent' ? round($base * (1 - $rabatt['wert'] / 100), 2) : $base,
+                    'total' => (float) $this->totalPrice($staffel, $yearly),
                     'title' => (string) $auswahl->getName(),
                     'description' => $this->plain($auswahl->getBeschreibung()),
-                    'priceLabel' => $this->money($rabatt !== null && $rabatt['art'] === 'prozent' ? number_format((float) $staffel->getPreisMonatlich() * (1 - $rabatt['wert'] / 100), 2, '.', '') : $staffel->getPreisMonatlich()) . ' / Monat',
+                    'priceLabel' => $this->money(number_format($rabatt !== null && $rabatt['art'] === 'prozent' ? $base * (1 - $rabatt['wert'] / 100) : $base, 2, '.', '')) . ' / Monat' . ($yearly ? ', jährliche Zahlung' : ''),
                     'durationLabel' => $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit',
                     'features' => $features,
                     'bookable' => true,
@@ -148,10 +151,8 @@ final class PortalAboService
         if (!$staffel instanceof AboAuswahlPreisstaffel || !$staffel->getAboAuswahl()?->isAktiv()) {
             return [422, 'Dieses Paket kann nicht gebucht werden.'];
         }
-        $yearly = $billing === 'yearly';
-        if ($yearly && (float) $staffel->getPreisJaehrlich() <= 0) {
-            return [422, 'Für diese Laufzeit gibt es keine jährliche Zahlung.'];
-        }
+        // Zurzeit gibt es nur jährliche Zahlung: ist ein Jahrespreis gepflegt, gilt immer er.
+        $yearly = (float) $staffel->getPreisJaehrlich() > 0;
         $start = new \DateTimeImmutable();
         $abo = (new Abo())
             ->setKunde($customer)

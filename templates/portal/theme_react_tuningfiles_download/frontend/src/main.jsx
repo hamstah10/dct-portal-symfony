@@ -347,7 +347,7 @@ function PricingCard({g,p,term,highlighted,disabled,onPick,detailLink=true}) {
     <p className="pcard-sub">{p?term+' Monate Laufzeit':'Andere Laufzeit wählen'}</p>
     {p&&<ul>
       {(p.setup||0)>0&&<li><Icon name="tool"/>Einrichtung einmalig {money(p.setup)}</li>}
-      {p.yearly!=null&&<li><Icon name="calendar"/>Bei jährlicher Zahlung {money(p.yearly)} / Monat</li>}
+      {p.billing==='yearly'&&<li><Icon name="calendar"/>Jährliche Zahlung</li>}
       {p.discount&&<li className="save"><Icon name="star"/>{p.discount.label}</li>}
       <li><Icon name="sum"/>Gesamt {money(total)} für {p.months} Monate</li>
       {g.software.length>0&&<li><Icon name="chip"/>{g.software.length===1?g.software[0].name:g.software.length+' Programme enthalten'}</li>}

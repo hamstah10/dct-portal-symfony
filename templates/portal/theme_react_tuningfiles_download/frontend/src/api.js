@@ -116,6 +116,7 @@ function normalizePackage(p) { return {
   monthly:typeof p.monthly==='number'?p.monthly:null,
   yearly:typeof p.yearly==='number'&&p.yearly>0?p.yearly:null,
   setup:typeof p.setup==='number'?p.setup:0,
+  billing:p.billing==='yearly'?'yearly':'monthly',
   total:typeof p.total==='number'?p.total:null,
   monthlyAfterDiscount:typeof p.monthlyAfterDiscount==='number'?p.monthlyAfterDiscount:null,
   discount:p.discount&&['percent','months'].includes(p.discount.type)&&typeof p.discount.label==='string'?{type:p.discount.type,value:Number(p.discount.value)||0,label:p.discount.label}:null,
