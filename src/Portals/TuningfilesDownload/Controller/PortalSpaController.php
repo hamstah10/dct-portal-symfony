@@ -38,6 +38,16 @@ final class PortalSpaController extends AbstractController
         return new BinaryFileResponse($this->assetPath('logo.png'));
     }
 
+    #[Route('/favicon.svg', name: 'tfdl_portal_favicon', methods: ['GET'])]
+    public function favicon(): BinaryFileResponse
+    {
+        $response = new BinaryFileResponse($this->assetPath('favicon.svg'));
+        $response->headers->set('Content-Type', 'image/svg+xml');
+        $response->setMaxAge(86400);
+
+        return $response;
+    }
+
     #[Route('/{path}', name: 'tfdl_portal_spa', requirements: ['path' => '(?!api/|widget/).*'], defaults: ['path' => ''], methods: ['GET'], priority: -100)]
     public function spa(): Response
     {
