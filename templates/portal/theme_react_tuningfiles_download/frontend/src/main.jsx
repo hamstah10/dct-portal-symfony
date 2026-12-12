@@ -323,10 +323,10 @@ const Icon=({name,className='ico'})=><svg className={className} viewBox="0 0 24 
 const featureIcon=f=>/^Einrichtung/.test(f)?'tool':/jährlich/.test(f)?'calendar':/^Gesamt/.test(f)?'sum':'check';
 function effectiveMonthly(p) { const m=/Gesamt ([\d.]+,\d\d)/.exec(p.features.join(' ')); const total=m?Number(m[1].replace(/\./g,'').replace(',','.')):null; return total&&p.months?total/p.months:p.monthly; }
 
-function TermSwitch({terms,value,onChange}) {
+function TermSwitch({terms,value,onChange,deals={}}) {
   if(terms.length<2)return null;
   return <div className="billing-toggle" role="radiogroup" aria-label="Laufzeit">
-    {terms.map(m=><button key={m} type="button" role="radio" aria-checked={m===value} onClick={()=>onChange(m)}>{m} Monate</button>)}
+    {terms.map(m=><button key={m} type="button" role="radio" aria-checked={m===value} onClick={()=>onChange(m)}>{m} Monate{deals[m]&&<span className="save-chip">{deals[m]}</span>}</button>)}
   </div>;
 }
 function useTerms(groups) {
@@ -338,6 +338,8 @@ function PricingCard({g,p,term,highlighted,disabled,onPick,detailLink=true}) {
   const total=p?(p.total??(p.monthly??0)*(p.months||1)+(p.setup||0)):null;
   const shown=p?(p.monthlyAfterDiscount??p.monthly??0):0;
   const reduced=p&&p.discount?.type==='percent'&&shown<(p.monthly??0);
+  const fullTotal=p?(p.monthly??0)*(p.months||1)+(p.setup||0):null;
+  const saved=p&&p.discount&&fullTotal>total?fullTotal-total:0;
   return <article className={'pcard'+(highlighted?' highlighted':'')+(p?'':' unavailable')}>
     {highlighted&&<span className="tier-flag"><Icon name="star"/> Bester Monatspreis</span>}
     {p?.discount&&<span className="discount-flag">{p.discount.type==='percent'?'−'+p.discount.label.split(' ')[0]+' %':p.discount.label}</span>}
@@ -345,11 +347,11 @@ function PricingCard({g,p,term,highlighted,disabled,onPick,detailLink=true}) {
     {g.summary&&detailLink&&<p className="pcard-desc">{g.summary}</p>}
     <div className="pcard-price">{p?<>{reduced&&<s className="was">{money(p.monthly)}</s>}<strong>{money(shown)}</strong><span>/ Monat</span></>:<span className="na">Nicht mit {term} Monaten</span>}</div>
     <p className="pcard-sub">{p?term+' Monate Laufzeit':'Andere Laufzeit wählen'}</p>
+    {p?.discount&&<div className="discount-box"><Icon name="star"/><div><b>{p.discount.label}</b>{saved>0&&<span>Du sparst {money(saved)}{p.discount.type==='months'&&<> · entspricht {money(total/(p.months||1))} / Monat</>}</span>}</div></div>}
     {p&&<ul>
       {(p.setup||0)>0&&<li><Icon name="tool"/>Einrichtung einmalig {money(p.setup)}</li>}
       {p.billing==='yearly'&&<li><Icon name="calendar"/>Jährliche Zahlung</li>}
-      {p.discount&&<li className="save"><Icon name="star"/>{p.discount.label}</li>}
-      <li><Icon name="sum"/>Gesamt {money(total)} für {p.months} Monate</li>
+      <li><Icon name="sum"/><span>Gesamt {saved>0&&<s className="was-inline">{money(fullTotal)}</s>} <b>{money(total)}</b> für {p.months} Monate</span></li>
       {g.software.length>0&&<li><Icon name="chip"/>{g.software.length===1?g.software[0].name:g.software.length+' Programme enthalten'}</li>}
     </ul>}
     <div className="pcard-actions">
@@ -364,7 +366,7 @@ function PricingTable({groups,onPick,disabled,detailLink=true}) {
   const eff=rows.map(({p})=>p?(p.total??((p.monthly??0)*(p.months||1)+(p.setup||0)))/(p.months||1):Infinity);
   const best=rows.length>1?eff.indexOf(Math.min(...eff)):-1;
   return <div className="pricing">
-    <TermSwitch terms={terms} value={term} onChange={setTerm}/>
+    <TermSwitch terms={terms} value={term} onChange={setTerm} deals={Object.fromEntries(terms.map(m=>[m,groups.flatMap(g=>g.tiers).find(t=>t.months===m&&t.discount)?.discount.type==='months'?'Gratis-Monate':groups.flatMap(g=>g.tiers).some(t=>t.months===m&&t.discount)?'Rabatt':null]))}/>
     <div className={'pricing-row'+(rows.length===1?' single':'')}>{rows.map(({g,p},i)=><PricingCard key={g.id} g={g} p={p} term={term} highlighted={i===best&&Number.isFinite(eff[i])} disabled={disabled} onPick={onPick} detailLink={detailLink}/>)}</div>
   </div>;
 }
@@ -456,7 +458,7 @@ function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
     <div className="panel"><div className="pad"><Kicker>Deine Auswahl</Kicker><h2 className="card-title big">{selected.title}</h2>
       <dl className="lines">{selected.durationLabel&&<div><dt>Laufzeit</dt><dd>{selected.durationLabel}</dd></div>}
         {selected.features.length>0&&<div><dt>Leistungen</dt><dd>{selected.features.join(', ')}</dd></div>}
-        <div><dt>Preis</dt><dd className="price">{selected.priceLabel}</dd></div><div><dt>Zahlart</dt><dd>Auf Rechnung</dd></div></dl></div></div>
+        <div><dt>Preis</dt><dd className="price">{selected.priceLabel}</dd></div>{selected.discount&&<div><dt>Rabatt</dt><dd className="ok">{selected.discount.label}</dd></div>}{selected.total!=null&&<div><dt>Gesamt</dt><dd>{money(selected.total)}</dd></div>}<div><dt>Zahlart</dt><dd>Auf Rechnung</dd></div></dl></div></div>
     <div className="checkout-side"><div className="panel"><div className="pad"><h3 className="card-title">Rechnungsdaten</h3>
       {session.billing?<address>{session.billing.recipient}{session.billing.lines.map((line,i)=><React.Fragment key={i}><br/>{line}</React.Fragment>)}</address>:<p>Abgerechnet wird an die in der Verwaltung hinterlegte Rechnungsadresse.</p>}
       <p className="hint">Aus deinem Kundenkonto.</p></div></div>
