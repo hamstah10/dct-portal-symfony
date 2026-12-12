@@ -64,15 +64,64 @@ function number(v) {
 
 function metric(raw) { return {hp:number(raw?.horsepower ?? raw?.hp),nm:number(raw?.torque ?? raw?.nm)}; }
 
+const text = v => typeof v === 'string' && v.trim() ? v.trim() : null;
+const arr = v => Array.isArray(v) ? v : [];
+// Nur echte Bilddateien per https oder vom selben Host; Platzhalter wie „…/lucide:wind" fallen weg.
+export function imageUrl(v) {
+  const s = text(v);
+  return s && /^(https:\/\/[^\s"'<>]+|\/(?!\/)[^\s"'<>]*)\.(svg|png|jpe?g|webp|gif)(\?[^\s"'<>]*)?$/i.test(s) ? s : null;
+}
+function tools(raw) {
+  const entries = arr(raw?.toolEntries).map(t => ({maker:text(t?.manufacturer), logo:imageUrl(t?.manufacturerLogo),
+    methods:arr(t?.methods).map(m => text(m?.name)).filter(Boolean)})).filter(t => t.maker || t.methods.length);
+  if (entries.length) return entries;
+  const methods = arr(raw?.toolMethods).map(m => text(m?.name)).filter(Boolean);
+  return methods.length || text(raw?.toolManufacturer) ? [{maker:text(raw?.toolManufacturer), logo:imageUrl(raw?.toolManufacturerLogo), methods}] : [];
+}
+function curve(v) { return arr(v).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(p => [p[0], p[1]]); }
+function dyno(raw) {
+  const c = raw && typeof raw === 'object' ? raw : null;
+  if (!c) return null;
+  const out = {original:{power:curve(c.original?.power), torque:curve(c.original?.torque)},
+    optimized:{power:curve(c.optimized?.power), torque:curve(c.optimized?.torque)}};
+  return out.optimized.power.length > 1 || out.optimized.torque.length > 1 ? out : null;
+}
+function option(o) {
+  const cat = o?.category && typeof o.category === 'object' ? o.category : null;
+  return {name:text(o?.name) ?? text(o?.masterOptionName), description:text(o?.description), icon:imageUrl(o?.icon),
+    category:text(cat?.name) ?? 'Weitere Optionen', categorySorting:Number.isFinite(cat?.sorting) ? cat.sorting : 9999};
+}
+export function groupOptions(list) {
+  const seen = new Set(), groups = new Map();
+  for (const o of list) {
+    if (!o.name || seen.has(o.name.toLowerCase())) continue;
+    seen.add(o.name.toLowerCase());
+    const g = groups.get(o.category) ?? {name:o.category, sorting:o.categorySorting, options:[]};
+    g.sorting = Math.min(g.sorting, o.categorySorting); g.options.push(o); groups.set(o.category, g);
+  }
+  return [...groups.values()].sort((a,b) => a.sorting - b.sorting || a.name.localeCompare(b.name,'de'));
+}
+
 export function normalizeDetails(payload) {
   const data = object(payload);
   const engine = data.engine ?? data;
+  const stages = arr(data.stages);
+  const ecus = arr(data.ecus).map((e,i) => ({id:String(e?.id ?? i), name:text(e?.name) ?? 'Steuergerät', kind:text(e?.controlUnitKind) ?? text(e?.type)?.toUpperCase() ?? null,
+    manufacturer:text(e?.manufacturer), logo:imageUrl(e?.manufacturerLogo), tools:tools(e), options:arr(e?.options).map(option)}));
   return {title:String(engine.name ?? engine.label ?? 'Motordetails'),
     description:[data.brand?.name,data.series?.name,data.model?.name,engine.fuel].filter(x=>typeof x==='string').join(' · '),
+    brandLogo:imageUrl(data.brand?.image),
+    facts:[['Motorcode',text(engine.engineCode)],['Hubraum',text(String(engine.displacement ?? '')) && engine.displacement+' ccm'],['Kraftstoff',text(engine.fuel)],
+      ['Verdichtung',text(engine.compression)],['Bohrung × Hub',text(engine.boreStroke)],['Antrieb',text(engine.drivetrain)],['Aufladung',text(engine.turbocharger)]].filter(([,v]) => v),
     original:metric(engine),
-    stages:Array.isArray(data.stages) ? data.stages.map((s,i)=>({
+    stages:stages.map((s,i)=>({
       id:String(s.id ?? i), name:String(s.name ?? s.label ?? (s.stage === undefined ? 'Leistungsstufe' : 'Stage ' + s.stage)), ...metric(s)
-    })) : []};
+    })),
+    dyno:stages.map(s => dyno(s?.dynoChart)),
+    ecus,
+    optionGroups:groupOptions([...ecus.flatMap(e => e.options), ...arr(data.engineOptions).map(option)]),
+    gearboxes:arr(data.gearboxes).map((g,i) => ({id:String(g?.id ?? i), name:text(g?.title) ?? text(g?.name) ?? 'Getriebe', type:text(g?.type),
+      manufacturer:text(g?.manufacturer), logo:imageUrl(g?.manufacturerLogo) ?? imageUrl(g?.icon), description:text(g?.description), tools:tools(g)}))};
 }
 
 export const getSession = async c => {
@@ -134,7 +183,7 @@ export async function getCatalog(c) {
   return {packages,groups};
 }
 export const getOptions = async (c, s, id, signal) =>
-  list(await json(vehiclePath(c,s,id),{signal}),s).map(x=>({id:checkedId(x.id), label:String(x.name ?? x.label ?? x.id)}));
+  list(await json(vehiclePath(c,s,id),{signal}),s).map(x=>({id:checkedId(x.id), label:String(x.name ?? x.label ?? x.id), image:imageUrl(x.image) ?? imageUrl(x.icon)}));
 export const getDetails = async (c, id, signal) => normalizeDetails(await json(vehiclePath(c,'engine-details',id),{signal}));
 export function book(c,p,s,key) {
   if (!s.csrfToken) throw new Error('Das Konto kann derzeit keine Buchung autorisieren.');

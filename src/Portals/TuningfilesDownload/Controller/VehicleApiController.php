@@ -77,7 +77,7 @@ final class VehicleApiController extends AbstractController
             if ($key === 'stages' && is_array($value)) {
                 foreach ($value as $i => $stage) {
                     if (is_array($stage)) {
-                        foreach (['horsepower', 'torque', 'hp', 'nm', 'hpGain', 'nmGain', 'price', 'prices'] as $field) {
+                        foreach (['horsepower', 'torque', 'hp', 'nm', 'hpGain', 'nmGain', 'price', 'prices', 'dynoChart'] as $field) {
                             if (array_key_exists($field, $stage)) {
                                 $value[$i][$field] = null;
                             }
@@ -85,6 +85,8 @@ final class VehicleApiController extends AbstractController
                     }
                 }
                 $data[$key] = $value;
+            } elseif ($key === 'price' || $key === 'prices') {
+                $data[$key] = null;
             } elseif (is_array($value)) {
                 $data[$key] = $this->hideStageValues($value);
             }

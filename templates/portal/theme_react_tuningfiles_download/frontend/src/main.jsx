@@ -91,8 +91,7 @@ function App() {
       {ready && access && session && page==='widget' && (full ? <WidgetPage key={hash} c={c} session={session} onSession={setSession} initial={widgetFromHash()}/> :
         <section className="panel"><div className="pad"><p>Das Widget steht nach der Freigabe deines Pakets bereit.</p><a className="primary" href="#buchungen">Meine Buchungen</a></div></section>)}
       {ready && access && session && page==='info' && <InfoPage full={full}/>}
-      {ready && access && session && page==='vehicles' && <div className="layout"><div><Catalog key={full?'full':'demo'} c={c} base={full?c.vehicleBase:c.demoVehicleBase}/></div>
-        <aside><SummaryCard c={c} version={version}/></aside></div>}
+      {ready && access && session && page==='vehicles' && <div className="vdb-full"><Catalog key={full?'full':'demo'} c={c} base={full?c.vehicleBase:c.demoVehicleBase}/></div>}
       {ready && access && session && page==='bookings' && <div className="layout"><div><BookingOverview c={c} demo={demo} version={version}/></div>
         <aside><SummaryCard c={c} version={version} bookLink/></aside></div>}
       {ready && access && session && page==='book' && <div className="book-full"><Packages key={hash} c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing} groupId={groupFromHash()}/></div>}
@@ -472,6 +471,7 @@ function Catalog({c,base}) {
   const [err,setErr]=useState('');
   const [retry,setRetry]=useState(0);
   const [loading,setLoading]=useState(true);
+  const [query,setQuery]=useState('');
   const level=ids.indexOf('');
   const prior=level>0?ids[level-1]:null;
   useEffect(()=>{
@@ -483,27 +483,89 @@ function Catalog({c,base}) {
     return ()=>ctrl.abort();
   },[c,base,level,prior,ids[4],retry]);
   function change(index,value) {
-    setDetail(null); setErr(''); setLoading(true);
+    setDetail(null); setErr(''); setLoading(true); setQuery('');
     setRows(old=>old.map((r,i)=>i>index?[]:r)); setIds(old=>old.map((id,i)=>i<index?id:i===index?value:''));
   }
+  const picked=i=>rows[i].find(r=>String(r.id)===String(ids[i]));
+  const tileLevel=level===0||level===1?level:-1;
+  const q=query.trim().toLowerCase();
+  const tiles=tileLevel<0?[]:rows[tileLevel].filter(r=>!q||r.label.toLowerCase().includes(q));
   return <>
-    <section className="panel"><PanelTitle>Fahrzeug auswählen</PanelTitle><div className="selectors">
-    {LABELS.map((label,i)=><label className="selector" key={label} htmlFor={'pick'+i}><span className="sel-label"><span className="number">{String(i+1).padStart(2,'0')}</span><b>{label}</b></span>
-      <select id={'pick'+i} value={ids[i]} onChange={e=>change(i,e.target.value)} disabled={i>0&&!ids[i-1] || !rows[i].length}>
-        <option value="">{label} auswählen</option>{rows[i].map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
-      </select></label>)}
+    <section className="panel"><PanelTitle>Fahrzeug auswählen</PanelTitle><div className="pad vdb">
+      {ids[0]&&<div className="vdb-crumbs">{[0,1].filter(i=>ids[i]).map(i=>{const r=picked(i);return <button type="button" key={i} className={'vdb-crumb'+(i===1?' brand':'')} onClick={()=>change(i,'')} title={LABELS[i]+' ändern'}>
+        {r?.image?<img src={r.image} alt="" onError={e=>{e.currentTarget.style.display='none';}}/>:null}<span><small>{LABELS[i]}</small><b>{r?.label??'…'}</b></span><i aria-hidden="true">×</i></button>;})}</div>}
+      {tileLevel>=0&&<>
+        <div className="vdb-head"><h3><span className="number">{String(tileLevel+1).padStart(2,'0')}</span>{LABELS[tileLevel]} wählen</h3>
+          {tileLevel===1&&<input className="vdb-search" type="search" placeholder="Hersteller suchen …" value={query} onChange={e=>setQuery(e.target.value)} aria-label="Hersteller suchen"/>}</div>
+        <div className={'vdb-tiles'+(tileLevel===0?' types':'')}>{tiles.map(r=><button type="button" key={r.id} className="vdb-tile" onClick={()=>change(tileLevel,r.id)}>
+          <span className="vdb-img">{r.image?<img src={r.image} alt="" loading="lazy" onError={e=>{e.currentTarget.style.display='none';}}/>:<em>{r.label.slice(0,2)}</em>}</span><b>{r.label}</b></button>)}</div>
+        {!loading&&q&&!tiles.length&&<p className="hint">Kein Hersteller passt zu „{query}“.</p>}
+      </>}
+      {ids[1]&&<div className="selectors three">{[2,3,4].map(i=><label className="selector" key={i} htmlFor={'pick'+i}><span className="sel-label"><span className="number">{String(i+1).padStart(2,'0')}</span><b>{LABELS[i]}</b></span>
+        <select id={'pick'+i} value={ids[i]} onChange={e=>change(i,e.target.value)} disabled={!ids[i-1] || !rows[i].length}>
+          <option value="">{LABELS[i]} auswählen</option>{rows[i].map(r=><option key={r.id} value={r.id}>{r.label}</option>)}
+        </select></label>)}</div>}
       {loading&&<p className="hint" role="status">Fahrzeugdaten werden geladen …</p>}
       {!loading&&!err&&level>=0&&!rows[level].length&&<p className="hint">Für diese Auswahl sind keine Einträge verfügbar.</p>}
       <ErrorLine>{err}</ErrorLine>{err&&<button className="secondary" onClick={()=>setRetry(x=>x+1)}>Erneut versuchen</button>}
     </div></section>
-    {detail && <section className="panel detail"><div className="detail-heading"><div><h2>{detail.title}</h2><p>{detail.description}</p></div>
-      {detail.stages.length>0&&<label className="stage">Leistungsstufe<select value={stage} onChange={e=>setStage(Number(e.target.value))}>{detail.stages.map((s,i)=><option value={i} key={s.id}>{s.name}</option>)}</select></label>}</div>
-      <div className="specs">{[['Leistung','PS','hp'],['Drehmoment','Nm','nm']].map(([label,unit,k])=>{const a=detail.original[k],b=detail.stages[stage]?.[k],d=a!=null&&b!=null?b-a:null;return <div className="spec" key={k}><div className="spec-head"><b>{label}</b>{d!==null&&<span className="badge badge-green">{d>=0?'+':''}{formatNumber.format(d)} {unit}</span>}</div>
-      <div className="spec-vals"><div><span>Serie</span><strong>{a==null?'–':formatNumber.format(a)+' '+unit}</strong></div>
-      {detail.stages[stage]&&<><i className="bar" aria-hidden="true"/><div><span>{detail.stages[stage].name}</span><strong className="hot">{b==null?'–':formatNumber.format(b)+' '+unit}</strong></div></>}</div></div>;})}
-      {!detail.stages.length&&<p className="hint">Die API meldet keine Leistungsstufen für diesen Motor.</p>}</div>
-    </section>}
+    {detail && <EngineDetail detail={detail} stage={stage} setStage={setStage}/>}
   </>;
+}
+
+function EngineDetail({detail,stage,setStage}) {
+  const optionCount=detail.optionGroups.reduce((n,g)=>n+g.options.length,0);
+  const withTools=detail.ecus.filter(e=>e.tools.length);
+  const hasDyno=detail.dyno.some(Boolean);
+  const tabs=[['options','Optionen',optionCount],['ecus','Steuergeräte',detail.ecus.length],['tools','Tools',withTools.length],['gearbox','Getriebe',detail.gearboxes.length],['dyno','Dyno',hasDyno?null:0]]
+    .filter(([key,,n])=>key==='options'||n!==0);
+  const [tab,setTab]=useState(tabs[0][0]);
+  const [open,setOpen]=useState({});
+  const st=detail.stages[stage];
+  return <section className="panel detail"><div className="detail-heading">
+      <div className="ed-title">{detail.brandLogo&&<img src={detail.brandLogo} alt="" onError={e=>{e.currentTarget.style.display='none';}}/>}<div><h2>{detail.title}</h2><p>{detail.description}</p></div></div>
+      {detail.stages.length>0&&<label className="stage">Leistungsstufe<select value={stage} onChange={e=>setStage(Number(e.target.value))}>{detail.stages.map((s,i)=><option value={i} key={s.id}>{s.name}</option>)}</select></label>}</div>
+    {detail.facts.length>0&&<dl className="ed-facts">{detail.facts.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}
+    <div className="specs">{[['Leistung','PS','hp'],['Drehmoment','Nm','nm']].map(([label,unit,k])=>{const a=detail.original[k],b=st?.[k],d=a!=null&&b!=null?b-a:null;return <div className="spec" key={k}><div className="spec-head"><b>{label}</b>{d!==null&&<span className="badge badge-green">{d>=0?'+':''}{formatNumber.format(d)} {unit}</span>}</div>
+      <div className="spec-vals"><div><span>Serie</span><strong>{a==null?'–':formatNumber.format(a)+' '+unit}</strong></div>
+      {st&&<><i className="bar" aria-hidden="true"/><div><span>{st.name}</span><strong className="hot">{b==null?'–':formatNumber.format(b)+' '+unit}</strong></div></>}</div></div>;})}
+      {!detail.stages.length&&<p className="hint">Die API meldet keine Leistungsstufen für diesen Motor.</p>}</div>
+    <div className="ed-tabs" role="tablist">{tabs.map(([key,label,n])=><button type="button" role="tab" aria-selected={tab===key} key={key} className={tab===key?'on':''} onClick={()=>setTab(key)}>{label}{n!=null&&<small>{n}</small>}</button>)}</div>
+    <div className="ed-body">
+      {tab==='options'&&(optionCount?<div className="ed-groups">{detail.optionGroups.map(g=><div className="ed-group" key={g.name}><h4>{g.name}<small>{g.options.length}</small></h4>
+        <ul>{g.options.map(o=>{const k=g.name+o.name;const short=o.description?.split(/\n\s*\n/).slice(1).join(' ').trim()||o.description;return <li key={o.name} className={open[k]?'open':''}>
+          <button type="button" onClick={()=>setOpen(x=>({...x,[k]:!x[k]}))} aria-expanded={!!open[k]} disabled={!o.description}>
+            <span className="ed-ico">{o.icon?<img src={o.icon} alt="" onError={e=>{e.currentTarget.style.display='none';}}/>:null}</span><b>{o.name}</b>{o.description&&<i aria-hidden="true">+</i>}</button>
+          {open[k]&&short&&<p>{short}</p>}</li>;})}</ul></div>)}</div>:<p className="hint">Für diesen Motor sind keine Zusatzoptionen hinterlegt.</p>)}
+      {tab==='ecus'&&<div className="ed-cards">{detail.ecus.map(e=><div className="ed-card" key={e.id}><div className="ed-card-head">{e.logo&&<img src={e.logo} alt="" onError={x=>{x.currentTarget.style.display='none';}}/>}<div><small>{e.manufacturer??'Steuergerät'}</small><b>{e.name}</b></div>
+        {e.kind&&<span className={'badge '+(e.kind==='TCU'?'badge-amber':'badge-green')}>{e.kind==='TCU'?'TCU · Getriebe':e.kind==='MCU'?'MCU · Motor':e.kind}</span>}</div>
+        {e.options.length>0&&<p className="hint">{e.options.length} Optionen möglich</p>}</div>)}</div>}
+      {tab==='tools'&&<div className="ed-cards">{withTools.map(e=><div className="ed-card" key={e.id}><div className="ed-card-head">{e.logo&&<img src={e.logo} alt="" onError={x=>{x.currentTarget.style.display='none';}}/>}<div><small>{e.manufacturer??'Steuergerät'}</small><b>{e.name}</b></div></div>
+        {e.tools.map((t,i)=><div className="ed-tool" key={i}>{t.maker&&<h5>{t.logo&&<img src={t.logo} alt="" onError={x=>{x.currentTarget.style.display='none';}}/>}{t.maker}</h5>}<div className="ed-chips">{t.methods.map(m=><span key={m}>{m}</span>)}</div></div>)}</div>)}</div>}
+      {tab==='gearbox'&&<div className="ed-cards">{detail.gearboxes.map(g=><div className="ed-card" key={g.id}><div className="ed-card-head">{g.logo&&<img src={g.logo} alt="" onError={x=>{x.currentTarget.style.display='none';}}/>}<div><small>{[g.manufacturer,g.type].filter(Boolean).join(' · ')||'Getriebe'}</small><b>{g.name}</b></div></div>
+        {g.description&&<p className="hint">{g.description}</p>}
+        {g.tools.map((t,i)=><div className="ed-tool" key={i}>{t.maker&&<h5>{t.maker}</h5>}<div className="ed-chips">{t.methods.map(m=><span key={m}>{m}</span>)}</div></div>)}</div>)}</div>}
+      {tab==='dyno'&&(detail.dyno[stage]?<Dyno chart={detail.dyno[stage]} name={st?.name??'Optimiert'}/>:<p className="hint">Für {st?.name??'diese Stufe'} gibt es keine Leistungskurve.</p>)}
+    </div>
+  </section>;
+}
+
+function Dyno({chart,name}) {
+  const W=760,H=320,L=48,R=52,T=16,B=36;
+  const all=[...chart.original.power,...chart.optimized.power,...chart.original.torque,...chart.optimized.torque];
+  const xs=all.map(p=>p[0]);const x0=Math.min(...xs),x1=Math.max(...xs);
+  const pMax=Math.max(1,...chart.original.power.map(p=>p[1]),...chart.optimized.power.map(p=>p[1]))*1.1;
+  const tMax=Math.max(1,...chart.original.torque.map(p=>p[1]),...chart.optimized.torque.map(p=>p[1]))*1.1;
+  const sx=x=>L+(x-x0)/Math.max(1,x1-x0)*(W-L-R);
+  const path=(pts,max)=>pts.map((p,i)=>(i?'L':'M')+sx(p[0]).toFixed(1)+' '+(T+(1-p[1]/max)*(H-T-B)).toFixed(1)).join(' ');
+  const ticks=[0,.25,.5,.75,1];
+  return <figure className="ed-dyno"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={'Leistungskurve Serie gegen '+name}>
+    {ticks.map(t=><g key={t}><line x1={L} x2={W-R} y1={T+(1-t)*(H-T-B)} y2={T+(1-t)*(H-T-B)} className="grid"/>
+      <text x={L-8} y={T+(1-t)*(H-T-B)+4} textAnchor="end">{Math.round(pMax*t)}</text><text x={W-R+8} y={T+(1-t)*(H-T-B)+4}>{Math.round(tMax*t)}</text></g>)}
+    {ticks.map(t=><text key={'x'+t} x={sx(x0+(x1-x0)*t)} y={H-12} textAnchor="middle">{Math.round((x0+(x1-x0)*t)/100)*100}</text>)}
+    <path d={path(chart.original.power,pMax)} className="p o"/><path d={path(chart.original.torque,tMax)} className="t o"/>
+    <path d={path(chart.optimized.power,pMax)} className="p"/><path d={path(chart.optimized.torque,tMax)} className="t"/>
+  </svg><figcaption><span className="k p">Leistung (PS)</span><span className="k t">Drehmoment (Nm)</span><span className="k o">gestrichelt: Serie</span><span>Drehzahl (U/min)</span></figcaption></figure>;
 }
 
 function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
