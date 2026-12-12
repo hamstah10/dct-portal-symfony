@@ -7,6 +7,14 @@ import InfoPage from './info.jsx';
 const STATUS = {inactive:'Nicht freigeschaltet',pending:'Wartet auf Freigabe',active:'Aktiv',expired:'Abgelaufen',revoked:'Gesperrt'};
 const LABELS = ['Fahrzeugtyp','Hersteller','Baureihe','Modell','Motor'];
 const formatNumber = new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
+function BackToTop(){
+  const [show,setShow]=useState(false);
+  useEffect(()=>{const on=()=>setShow(scrollY>innerHeight*.6);on();addEventListener('scroll',on,{passive:true});return()=>removeEventListener('scroll',on);},[]);
+  return <button type="button" className={'to-top'+(show?' on':'')} aria-label="Nach oben" tabIndex={show?0:-1}
+    onClick={()=>scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}>
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  </button>;
+}
 function pageFromHash() {
   const h=location.hash;
   if(h==='#buchungen'||h==='#zugang')return 'bookings';
@@ -88,6 +96,7 @@ function App() {
       {ready && access && session && page==='bookings' && <div className="layout"><div><BookingOverview c={c} demo={demo} version={version}/></div>
         <aside><SummaryCard c={c} version={version} bookLink/></aside></div>}
       {ready && access && session && page==='book' && <div className="book-full"><Packages key={hash} c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing} groupId={groupFromHash()}/></div>}
+      <BackToTop/>
       <footer><span><b>TuningFiles</b> <i>·</i> Kundenportal</span><span>{demo ? 'Fahrzeugdatenbank · DEMO' : 'Fahrzeugdatenbank'}</span></footer>
     </main>
   </>;
