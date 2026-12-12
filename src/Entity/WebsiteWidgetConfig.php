@@ -11,6 +11,9 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Index(columns: ['active'], name: 'IDX_WEBSITE_WIDGET_ACTIVE')]
 class WebsiteWidgetConfig
 {
+    /** Kachel-Layout wie das Chiptuning-Widget (React, Skin tfd-download). */
+    public const TEMPLATE_TFD_KACHELN = 'tfd_kacheln';
+
     public const RECIPIENT_EMAIL_CUSTOMER = 'customer';
     public const RECIPIENT_EMAIL_CUSTOM = 'custom';
 
@@ -155,6 +158,7 @@ class WebsiteWidgetConfig
     public static function getTemplateChoices(): array
     {
         return [
+            'TuningFiles Kacheln' => self::TEMPLATE_TFD_KACHELN,
             'Dunkel' => VehicleFrontendSettings::TEMPLATE_PERFORMANCE,
             'Premium Dunkel' => VehicleFrontendSettings::TEMPLATE_WIDGET_PREMIUM_DARK,
             'Premium Hell' => VehicleFrontendSettings::TEMPLATE_WIDGET_PREMIUM_LIGHT,
@@ -358,6 +362,10 @@ class WebsiteWidgetConfig
 
     public function getTemplateVariant(): string
     {
+        if (self::TEMPLATE_TFD_KACHELN === $this->templateVariant) {
+            return self::TEMPLATE_TFD_KACHELN;
+        }
+
         return VehicleFrontendSettings::isValidTemplateVariant($this->templateVariant)
             ? self::normalizeTemplateVariant($this->templateVariant)
             : VehicleFrontendSettings::TEMPLATE_PERFORMANCE;
@@ -366,6 +374,11 @@ class WebsiteWidgetConfig
     public function setTemplateVariant(string $templateVariant): static
     {
         $variant = self::normalizeTemplateVariant($templateVariant);
+        if (self::TEMPLATE_TFD_KACHELN === $variant) {
+            $this->templateVariant = $variant;
+
+            return $this;
+        }
         $this->templateVariant = VehicleFrontendSettings::isValidTemplateVariant($variant)
             ? $variant
             : VehicleFrontendSettings::TEMPLATE_PERFORMANCE;

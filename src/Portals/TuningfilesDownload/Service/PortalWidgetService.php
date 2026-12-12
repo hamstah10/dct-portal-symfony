@@ -91,7 +91,8 @@ final class PortalWidgetService
         }
 
         if (!$widget instanceof WebsiteWidgetConfig) {
-            $widget = $this->manager->createForCustomer($customer)->setActive(false);
+            $widget = $this->manager->createForCustomer($customer)->setActive(false)
+                ->setTemplateVariant(WebsiteWidgetConfig::TEMPLATE_TFD_KACHELN);
             $this->manager->prepareForSave($widget, $this->entityManager, true);
             $this->entityManager->persist($widget);
             $this->entityManager->flush();

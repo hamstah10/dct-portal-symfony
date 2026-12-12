@@ -125,6 +125,14 @@ JS;
             $this->generateUrl('app_website_widget_api_types', ['embedKey' => $widget->getEmbedKey()])
         ) ?? '';
 
+        if (WebsiteWidgetConfig::TEMPLATE_TFD_KACHELN === $widget->getTemplateVariant()) {
+            $response = new Response($this->renderTilesLayout($widget, $apiBasePath));
+            $response->headers->set('X-Frame-Options', 'ALLOWALL');
+            $response->headers->set('Content-Security-Policy', 'frame-ancestors *');
+
+            return $response;
+        }
+
         $response = $this->render('website/vehicle_database.html.twig', [
             'widgetMode' => true,
             'websiteWidget' => $widget->getWidgetPayload(),
@@ -549,6 +557,80 @@ JS;
     /**
      * @return array<string, string>
      */
+    /**
+     * Kachel-Layout: dieselbe React-Oberfläche wie /chiptuning-widget (Skin tfd-download),
+     * Daten über die API dieses Website-Widgets. Eine Leiste oben führt nach der Motorwahl zum Anfrageformular.
+     */
+    private function renderTilesLayout(WebsiteWidgetConfig $widget, string $apiBasePath): string
+    {
+        $title = $widget->getTitle() ?? 'Chiptuning';
+        $html = $this->renderView('portal/superadmin_portal/_react_host.html.twig', [
+            'title' => $title,
+            'reactBootstrap' => [
+                'portal' => ['key' => 'chiptuning_widget', 'name' => $title, 'type' => 'widget', 'enabledModules' => [], 'logoPath' => null],
+                'portalDesign' => [
+                    'themePreset' => 'automotive',
+                    'primaryColor' => $widget->getPrimaryColor(),
+                    'secondaryColor' => '#111111',
+                    'menuBackgroundColor' => '#111111',
+                    'contentBackgroundColor' => '#161616',
+                ],
+                'navigation' => [],
+                'operationsNavigation' => [],
+                'dashboard' => ['title' => $title, 'description' => $widget->getSubtitle()],
+            ],
+            'chiptuningWidgetBootstrap' => [
+                'embedKey' => $widget->getEmbedKey(),
+                'title' => $widget->getTitle(),
+                'subtitle' => $widget->getSubtitle(),
+                'apiBasePath' => $apiBasePath,
+                'contextKey' => $widget->getApiToken()?->getVehicleDataContext()?->getContextKey(),
+                'skin' => 'tfd-download',
+            ],
+        ]);
+
+        $inquiryPath = $this->generateUrl('app_website_widget_inquiry', ['embedKey' => $widget->getEmbedKey()]);
+        $button = htmlspecialchars($widget->getButtonText() !== '' ? $widget->getButtonText() : 'Anfrage senden', \ENT_QUOTES);
+        $color = preg_match('/^#[0-9a-fA-F]{3,8}$/', $widget->getPrimaryColor()) && '#5a2116' !== strtolower($widget->getPrimaryColor()) ? $widget->getPrimaryColor() : '#bd1e23';
+        $bar = <<<HTML
+<div id="tfd-inquiry-bar" style="position:relative;z-index:50;display:none;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:14px 20px;background:#111;border-bottom:2px solid {$color};font:14px/1.4 system-ui,-apple-system,'Segoe UI',sans-serif;color:#f4f4f5">
+  <span><span style="display:block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:#a1a1aa">Ihr Fahrzeug</span><b id="tfd-inquiry-vehicle"></b></span>
+  <a id="tfd-inquiry-link" href="#" style="display:inline-flex;align-items:center;min-height:44px;padding:0 22px;background:{$color};color:#fff;font-weight:700;text-transform:uppercase;letter-spacing:.04em;text-decoration:none">{$button}</a>
+</div>
+<script>
+(function () {
+    var base = {$this->escapeJsonForScript($inquiryPath)};
+    var bar = document.getElementById('tfd-inquiry-bar');
+    var show = function (d) {
+        var e = d.engine || {}, b = d.brand || {}, s = d.series || {}, m = d.model || {};
+        var q = new URLSearchParams({brand: b.name || '', series: s.name || '', model: m.name || '', engine: e.name || '', engineId: String(e.id || '')});
+        document.getElementById('tfd-inquiry-vehicle').textContent = [b.name, s.name, m.name, e.name].filter(Boolean).join(' · ');
+        document.getElementById('tfd-inquiry-link').href = base + '?' + q.toString();
+        bar.style.display = "flex";
+    };
+    var orig = window.fetch;
+    window.fetch = function (input, init) {
+        var url = typeof input === 'string' ? input : (input && input.url) || '';
+        var p = orig.apply(this, arguments);
+        if (/\/engine-details\/\d+/.test(url)) {
+            p.then(function (r) { if (r.ok) { r.clone().json().then(function (j) { if (j && j.data && j.data.engine) { show(j.data); } }).catch(function () {}); } }).catch(function () {});
+        } else if (/\/(types|brands|series|models|engines)(\/|$|\?)/.test(url)) {
+            bar.style.display = "none";
+        }
+        return p;
+    };
+})();
+</script>
+HTML;
+
+        return str_replace('<div id="root">', $bar . '<div id="root">', $html);
+    }
+
+    private function escapeJsonForScript(string $value): string
+    {
+        return (string) json_encode($value, \JSON_HEX_TAG | \JSON_HEX_AMP | \JSON_HEX_APOS | \JSON_HEX_QUOT | \JSON_UNESCAPED_SLASHES);
+    }
+
     private function readVehicleFromRequest(Request $request): array
     {
         $source = $request->isMethod('POST') ? $request->request : $request->query;
