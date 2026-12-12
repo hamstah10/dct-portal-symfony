@@ -335,16 +335,20 @@ function useTerms(groups) {
   return [terms,term,setTerm];
 }
 function PricingCard({g,p,term,highlighted,disabled,onPick,detailLink=true}) {
-  const total=p?(p.monthly??0)*(p.months||1)+(p.setup||0):null;
+  const total=p?(p.total??(p.monthly??0)*(p.months||1)+(p.setup||0)):null;
+  const shown=p?(p.monthlyAfterDiscount??p.monthly??0):0;
+  const reduced=p&&p.discount?.type==='percent'&&shown<(p.monthly??0);
   return <article className={'pcard'+(highlighted?' highlighted':'')+(p?'':' unavailable')}>
     {highlighted&&<span className="tier-flag"><Icon name="star"/> Bester Monatspreis</span>}
+    {p?.discount&&<span className="discount-flag">{p.discount.type==='percent'?'−'+p.discount.label.split(' ')[0]+' %':p.discount.label}</span>}
     <div className="pcard-head"><span className="tier-icon"><Icon name="package"/></span><div><b>{g.title}</b><small>{g.type||'Paket'}</small></div></div>
     {g.summary&&detailLink&&<p className="pcard-desc">{g.summary}</p>}
-    <div className="pcard-price">{p?<><strong>{money(p.monthly??0)}</strong><span>/ Monat</span></>:<span className="na">Nicht mit {term} Monaten</span>}</div>
+    <div className="pcard-price">{p?<>{reduced&&<s className="was">{money(p.monthly)}</s>}<strong>{money(shown)}</strong><span>/ Monat</span></>:<span className="na">Nicht mit {term} Monaten</span>}</div>
     <p className="pcard-sub">{p?term+' Monate Laufzeit':'Andere Laufzeit wählen'}</p>
     {p&&<ul>
       {(p.setup||0)>0&&<li><Icon name="tool"/>Einrichtung einmalig {money(p.setup)}</li>}
       {p.yearly!=null&&<li><Icon name="calendar"/>Bei jährlicher Zahlung {money(p.yearly)} / Monat</li>}
+      {p.discount&&<li className="save"><Icon name="star"/>{p.discount.label}</li>}
       <li><Icon name="sum"/>Gesamt {money(total)} für {p.months} Monate</li>
       {g.software.length>0&&<li><Icon name="chip"/>{g.software.length===1?g.software[0].name:g.software.length+' Programme enthalten'}</li>}
     </ul>}
@@ -357,7 +361,7 @@ function PricingCard({g,p,term,highlighted,disabled,onPick,detailLink=true}) {
 function PricingTable({groups,onPick,disabled,detailLink=true}) {
   const [terms,term,setTerm]=useTerms(groups);
   const rows=groups.map(g=>({g,p:g.tiers.find(t=>t.months===term)??null}));
-  const eff=rows.map(({p})=>p?((p.monthly??0)*(p.months||1)+(p.setup||0))/(p.months||1):Infinity);
+  const eff=rows.map(({p})=>p?(p.total??((p.monthly??0)*(p.months||1)+(p.setup||0)))/(p.months||1):Infinity);
   const best=rows.length>1?eff.indexOf(Math.min(...eff)):-1;
   return <div className="pricing">
     <TermSwitch terms={terms} value={term} onChange={setTerm}/>

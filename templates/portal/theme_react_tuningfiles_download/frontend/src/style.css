@@ -126,3 +126,6 @@ main{padding:20px 16px 0;gap:20px}.layout,.checkout,.login-grid{grid-template-co
 .layout-access>div:first-child{min-width:0}
 .book-full{display:flex;flex-direction:column;gap:24px;min-width:0}.book-full .checkout{display:grid}
 .pricing-row{flex-wrap:wrap}.pcard{flex:1 1 250px}
+
+.discount-flag{position:absolute;top:-12px;right:20px;padding:4px 10px;background:var(--ok);color:#06140b;font:700 11px var(--display);letter-spacing:.06em;text-transform:uppercase}
+.pcard-price .was{color:var(--faint);font:700 18px var(--display);margin-right:2px}

@@ -4,6 +4,7 @@ namespace App\Form;
 
 use App\Entity\AboAuswahlPreisstaffel;
 use Symfony\Component\Form\AbstractType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\NumberType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -35,6 +36,22 @@ final class AboAuswahlPreisstaffelType extends AbstractType
                 'scale' => 2,
                 'required' => false,
                 'html5' => true,
+            ])
+            ->add('rabattArt', ChoiceType::class, [
+                'label' => 'Rabatt',
+                'required' => false,
+                'placeholder' => 'Kein Rabatt',
+                'choices' => [
+                    'Prozent auf den Monatspreis' => 'prozent',
+                    'Gratis-Monate' => 'monate',
+                ],
+            ])
+            ->add('rabattWert', NumberType::class, [
+                'label' => 'Rabatt-Wert (Prozent bzw. Anzahl Gratis-Monate)',
+                'scale' => 2,
+                'required' => false,
+                'html5' => true,
+                'attr' => ['min' => 0, 'step' => '0.01'],
             ]);
     }
 

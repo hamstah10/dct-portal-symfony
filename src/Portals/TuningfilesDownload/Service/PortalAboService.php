@@ -46,6 +46,10 @@ final class PortalAboService
                 if ($staffel->getPreisJaehrlich() !== null && (float) $staffel->getPreisJaehrlich() > 0) {
                     $features[] = 'Bei jährlicher Zahlung ' . $this->money($staffel->getPreisJaehrlich()) . ' / Monat';
                 }
+                $rabatt = $staffel->getRabatt();
+                if ($rabatt !== null) {
+                    $features[] = $this->discountLabel($rabatt);
+                }
                 $features[] = 'Gesamt ' . $this->money($this->totalPrice($staffel)) . ' für ' . $this->months($staffel->getLaufzeitMonate());
 
                 $rows[] = [
@@ -55,9 +59,12 @@ final class PortalAboService
                     'monthly' => (float) $staffel->getPreisMonatlich(),
                     'yearly' => (float) $staffel->getPreisJaehrlich() > 0 ? (float) $staffel->getPreisJaehrlich() : null,
                     'setup' => (float) $staffel->getPreisEinrichtung(),
+                    'discount' => $rabatt === null ? null : ['type' => $rabatt['art'] === 'prozent' ? 'percent' : 'months', 'value' => $rabatt['wert'], 'label' => $this->discountLabel($rabatt)],
+                    'monthlyAfterDiscount' => $rabatt !== null && $rabatt['art'] === 'prozent' ? round((float) $staffel->getPreisMonatlich() * (1 - $rabatt['wert'] / 100), 2) : (float) $staffel->getPreisMonatlich(),
+                    'total' => (float) $this->totalPrice($staffel),
                     'title' => (string) $auswahl->getName(),
                     'description' => $this->plain($auswahl->getBeschreibung()),
-                    'priceLabel' => $this->money($staffel->getPreisMonatlich()) . ' / Monat',
+                    'priceLabel' => $this->money($rabatt !== null && $rabatt['art'] === 'prozent' ? number_format((float) $staffel->getPreisMonatlich() * (1 - $rabatt['wert'] / 100), 2, '.', '') : $staffel->getPreisMonatlich()) . ' / Monat',
                     'durationLabel' => $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit',
                     'features' => $features,
                     'bookable' => true,
@@ -239,9 +246,25 @@ final class PortalAboService
     private function totalPrice(AboAuswahlPreisstaffel $staffel, bool $yearly = false): string
     {
         $monthly = $yearly && (float) $staffel->getPreisJaehrlich() > 0 ? (float) $staffel->getPreisJaehrlich() : (float) $staffel->getPreisMonatlich();
-        $total = $monthly * max(1, $staffel->getLaufzeitMonate()) + (float) $staffel->getPreisEinrichtung();
+        $months = max(1, $staffel->getLaufzeitMonate());
+        $rabatt = $staffel->getRabatt();
+        if ($rabatt !== null && $rabatt['art'] === 'prozent') {
+            $monthly = round($monthly * (1 - $rabatt['wert'] / 100), 2);
+        } elseif ($rabatt !== null) {
+            $months -= (int) $rabatt['wert'];
+        }
+        $total = $monthly * $months + (float) $staffel->getPreisEinrichtung();
 
         return number_format($total, 2, '.', '');
+    }
+
+    private function discountLabel(array $rabatt): string
+    {
+        if ($rabatt['art'] === 'prozent') {
+            return sprintf('%s %% Rabatt auf den Monatspreis', rtrim(rtrim(number_format($rabatt['wert'], 2, ',', ''), '0'), ','));
+        }
+
+        return sprintf('%d %s gratis', $rabatt['wert'], (int) $rabatt['wert'] === 1 ? 'Monat' : 'Monate');
     }
 
     private function money(?string $value): string

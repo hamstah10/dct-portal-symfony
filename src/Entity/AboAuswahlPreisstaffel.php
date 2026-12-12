@@ -30,6 +30,12 @@ class AboAuswahlPreisstaffel
     #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2, nullable: true)]
     private ?string $preisEinrichtung = null;
 
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $rabattArt = null;
+
+    #[ORM\Column(type: Types::DECIMAL, precision: 10, scale: 2, nullable: true)]
+    private ?string $rabattWert = null;
+
     #[ORM\Column]
     private ?\DateTimeImmutable $createdAt = null;
 
@@ -113,6 +119,44 @@ class AboAuswahlPreisstaffel
         $this->preisEinrichtung = $preisEinrichtung;
 
         return $this;
+    }
+
+    public function getRabattArt(): ?string
+    {
+        return $this->rabattArt;
+    }
+
+    public function setRabattArt(?string $rabattArt): static
+    {
+        $this->rabattArt = in_array($rabattArt, ['prozent', 'monate'], true) ? $rabattArt : null;
+
+        return $this;
+    }
+
+    public function getRabattWert(): ?string
+    {
+        return $this->rabattWert;
+    }
+
+    public function setRabattWert(?string $rabattWert): static
+    {
+        $this->rabattWert = $rabattWert;
+
+        return $this;
+    }
+
+    /** Aktiver Rabatt als ['art' => 'prozent'|'monate', 'wert' => float] oder null. */
+    public function getRabatt(): ?array
+    {
+        $wert = (float) $this->rabattWert;
+        if ($this->rabattArt === 'prozent' && $wert > 0 && $wert <= 100) {
+            return ['art' => 'prozent', 'wert' => $wert];
+        }
+        if ($this->rabattArt === 'monate' && $wert >= 1 && $wert < $this->laufzeitMonate) {
+            return ['art' => 'monate', 'wert' => floor($wert)];
+        }
+
+        return null;
     }
 
     public function __toString(): string
