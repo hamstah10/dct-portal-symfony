@@ -71,6 +71,12 @@ final class PortalWidgetService
      * Jede Buchung (Abo) hat ein eigenes Widget. Die Zuordnung steht als [widget:ID] in den Abo-Notizen.
      * Ein noch keinem Abo zugeordnetes Widget des Kunden wird zuerst verwendet, sonst entsteht ein neues (inaktiv).
      */
+    /** Widget, das eigens für dieses Abo angelegt wurde (wird beim Löschen des Abos mit entfernt). */
+    public static function createdWidgetId(Abo $abo): ?int
+    {
+        return preg_match('/\[widget-neu:(\d+)\]/', (string) $abo->getNotizen(), $m) ? (int) $m[1] : null;
+    }
+
     public function ensureForAbo(Abo $abo): WebsiteWidgetConfig
     {
         $customer = $abo->getKunde();
@@ -92,7 +98,9 @@ final class PortalWidgetService
             }
         }
 
+        $created = false;
         if (!$widget instanceof WebsiteWidgetConfig) {
+            $created = true;
             $widget = $this->manager->createForCustomer($customer)->setActive(false)
                 ->setTemplateVariant(WebsiteWidgetConfig::TEMPLATE_TFD_KACHELN);
             $this->manager->prepareForSave($widget, $this->entityManager, true);
@@ -100,7 +108,7 @@ final class PortalWidgetService
             $this->entityManager->flush();
         }
 
-        $abo->setNotizen(rtrim((string) $abo->getNotizen()) . "\n[widget:" . $widget->getId() . ']');
+        $abo->setNotizen(rtrim((string) $abo->getNotizen()) . "\n[widget:" . $widget->getId() . ']' . ($created ? ' [widget-neu:' . $widget->getId() . ']' : ''));
         $this->entityManager->flush();
 
         return $this->withDefaultPool($widget);
