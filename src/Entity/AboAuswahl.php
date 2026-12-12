@@ -49,6 +49,22 @@ class AboAuswahl
     )]
     private Collection $preisstaffeln;
 
+    #[ORM\ManyToOne(targetEntity: AboKategorie::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?AboKategorie $kategorie = null;
+
+    public function getKategorie(): ?AboKategorie
+    {
+        return $this->kategorie;
+    }
+
+    public function setKategorie(?AboKategorie $kategorie): static
+    {
+        $this->kategorie = $kategorie;
+
+        return $this;
+    }
+
     public function __construct()
     {
         $this->createdAt = new \DateTimeImmutable();

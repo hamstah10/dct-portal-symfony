@@ -133,3 +133,10 @@ main{padding:20px 16px 0;gap:20px}.layout,.checkout,.login-grid{grid-template-co
 .discount-box{display:flex;gap:12px;align-items:center;padding:12px 14px;background:rgba(53,176,106,.12);border:1px solid rgba(53,176,106,.45);color:var(--ok)}.discount-box .ico{width:22px;height:22px;flex:none}.discount-box b{display:block;font:700 16px var(--display);text-transform:uppercase;letter-spacing:.04em}.discount-box span{display:block;color:var(--ink);font-size:13px;margin-top:2px}
 .was-inline{color:var(--faint);margin-right:4px}.pcard li b{color:var(--strong)}
 .lines dd.ok{color:var(--ok)}
+
+.cat-wrap{display:flex;flex-direction:column;gap:24px}
+.cat-tabs{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.cat-tabs button{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 16px;background:var(--card);border:1px solid var(--line);color:var(--sub);font:700 13px var(--display);letter-spacing:.05em;text-transform:uppercase;transition:background .25s,color .25s,border-color .25s}
+.cat-tabs button .ico{width:16px;height:16px}.cat-tabs button:hover{color:var(--strong);border-color:var(--line-strong)}
+.cat-tabs button[aria-selected=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.cat-count{padding:1px 7px;background:var(--sunken);color:var(--sub);font-size:11px}.cat-tabs button[aria-selected=true] .cat-count{background:rgba(255,255,255,.2);color:#fff}

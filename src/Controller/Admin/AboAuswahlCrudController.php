@@ -37,6 +37,9 @@ final class AboAuswahlCrudController extends AbstractCrudController
         return [
             IdField::new('id')->hideOnForm(),
             TextField::new('name', 'Abo Name'),
+            AssociationField::new('kategorie', 'Kategorie')
+                ->setRequired(false)
+                ->setHelp('Kategorien pflegst du unter Finanzen → Abo → Kategorien.'),
             CkEditor5Field::new('beschreibung')->setRequired(false),
             ChoiceField::new('art', 'Art')->setChoices([
                 'Trial' => 'trial',

@@ -323,6 +323,21 @@ const Icon=({name,className='ico'})=><svg className={className} viewBox="0 0 24 
 const featureIcon=f=>/^Einrichtung/.test(f)?'tool':/jährlich/.test(f)?'calendar':/^Gesamt/.test(f)?'sum':'check';
 function effectiveMonthly(p) { const m=/Gesamt ([\d.]+,\d\d)/.exec(p.features.join(' ')); const total=m?Number(m[1].replace(/\./g,'').replace(',','.')):null; return total&&p.months?total/p.months:p.monthly; }
 
+function CategoryTabs({groups,children}) {
+  const cats=[...new Map(groups.filter(g=>g.category).map(g=>[g.category.id,g.category])).values()].sort((a,b)=>a.sort-b.sort||a.name.localeCompare(b.name));
+  const [cat,setCat]=useState('all');
+  if(cats.length===0)return children(groups);
+  const hasOther=groups.some(g=>!g.category);
+  const shown=cat==='all'?groups:cat==='other'?groups.filter(g=>!g.category):groups.filter(g=>g.category?.id===cat);
+  return <div className="cat-wrap">
+    <div className="cat-tabs" role="tablist" aria-label="Kategorien">
+      <button type="button" role="tab" aria-selected={cat==='all'} onClick={()=>setCat('all')}><Icon name="package"/> Alle <span className="cat-count">{groups.length}</span></button>
+      {cats.map(c=><button key={c.id} type="button" role="tab" aria-selected={cat===c.id} onClick={()=>setCat(c.id)}>{c.name} <span className="cat-count">{groups.filter(g=>g.category?.id===c.id).length}</span></button>)}
+      {hasOther&&<button type="button" role="tab" aria-selected={cat==='other'} onClick={()=>setCat('other')}>Weitere <span className="cat-count">{groups.filter(g=>!g.category).length}</span></button>}
+    </div>
+    {children(shown)}
+  </div>;
+}
 function TermSwitch({terms,value,onChange,deals={}}) {
   if(terms.length<2)return null;
   return <div className="billing-toggle" role="radiogroup" aria-label="Laufzeit">
@@ -376,7 +391,7 @@ function PackageDetail({g,onPick,disabled}) {
     out.push({...b,key:i});return out;},[]);
   return <div className="pkg-detail">
     <div className="pkg-hero"><span className="pkg-icon"><Icon name="package"/></span>
-      <div className="pkg-hero-text"><div className="pkg-head"><h2>{g.title}</h2>{g.type&&<span className={'badge '+(g.type==='Testpaket'?'badge-amber':'badge-green')}>{g.type}</span>}</div>
+      <div className="pkg-hero-text"><div className="pkg-head"><h2>{g.title}</h2>{g.type&&<span className={'badge '+(g.type==='Testpaket'?'badge-amber':'badge-green')}>{g.type}</span>}{g.category&&<span className="badge">{g.category.name}</span>}</div>
       {blocks.length>0&&<div className="prose">{blocks.map(b=>b.type==='ul'?<ul key={b.key}>{b.items.map((t,i)=><li key={i}><Icon name="check"/>{t}</li>)}</ul>:b.type==='h'?<h3 key={b.key}>{b.text}</h3>:<p key={b.key}>{b.text}</p>)}</div>}</div></div>
     {g.software.length>0&&<div className="pkg-section"><Kicker>Enthaltene Software</Kicker><ul className="software">{g.software.map((x,i)=><li key={i}><span className="sw-icon"><Icon name="chip"/></span><span><b>{x.name}</b>{x.description&&<p>{x.description}</p>}</span></li>)}</ul></div>}
     <div className="pkg-section"><Kicker>Laufzeit wählen</Kicker>
@@ -475,7 +490,7 @@ function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
     {groups&&(()=>{const g=groupId!=null?groups.find(x=>x.id===groupId):null;
       if(groupId!=null&&!g)return <><p>Dieses Paket gibt es nicht mehr.</p><a className="secondary" href="#buchen">Alle Pakete</a></>;
       if(g)return <PackageDetail g={g} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>;
-      return <PricingTable groups={groups} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>;})()}
+      return <CategoryTabs groups={groups}>{shown=><PricingTable key={shown.map(g=>g.id).join()} groups={shown} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>}</CategoryTabs>;})()}
   </div></section></>}</div>;
 }
 function InvoiceActions({booking,demo}) {

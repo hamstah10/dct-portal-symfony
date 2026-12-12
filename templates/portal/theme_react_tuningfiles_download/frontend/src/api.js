@@ -129,6 +129,7 @@ export async function getCatalog(c) {
   const groups=(Array.isArray(raw?.groups)?raw.groups:[]).filter(g=>Number.isInteger(g?.id)).map(g=>({id:g.id,title:str(g.title)||'Paket',type:str(g.type),summary:str(g.summary),
     blocks:(Array.isArray(g.blocks)?g.blocks:[]).filter(b=>['p','li','h'].includes(b?.type)&&typeof b.text==='string'),
     software:(Array.isArray(g.software)?g.software:[]).filter(x=>typeof x?.name==='string').map(x=>({name:x.name,description:str(x.description)})),
+    category:Number.isInteger(g.category?.id)&&typeof g.category.name==='string'?{id:g.category.id,name:g.category.name,sort:Number(g.category.sort)||0}:null,
     tiers:packages.filter(p=>p.groupId===g.id)})).filter(g=>g.tiers.length>0);
   return {packages,groups};
 }

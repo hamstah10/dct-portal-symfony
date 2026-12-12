@@ -302,6 +302,11 @@ final class PortalAboService
                 'summary' => mb_strimwidth($this->plain($auswahl->getBeschreibung()), 0, 180, ' …'),
                 'blocks' => $this->blocks($auswahl->getBeschreibung()),
                 'software' => $software,
+                'category' => $auswahl->getKategorie() === null ? null : [
+                    'id' => $auswahl->getKategorie()->getId(),
+                    'name' => (string) $auswahl->getKategorie()->getName(),
+                    'sort' => $auswahl->getKategorie()->getSortierung(),
+                ],
             ];
         }
 

@@ -4937,6 +4937,7 @@ final class DashboardController extends AbstractDashboardController
             AdminPageRegistry::routeKey('admin_abo_statistics') => MenuItem::linkToRoute('Statistik', 'la:chart-line', 'admin_abo_statistics'),
             AdminPageRegistry::crudKey(AboCrudController::class) => MenuItem::linkTo(AboCrudController::class, 'Aktiv', 'nrk:list-active')->setAction('index'),
             AdminPageRegistry::crudKey(AboAuswahlCrudController::class) => MenuItem::linkTo(AboAuswahlCrudController::class, 'Erstellen', 'material-symbols:add-card')->setAction('index'),
+            AdminPageRegistry::crudKey(AboKategorieCrudController::class) => MenuItem::linkTo(AboKategorieCrudController::class, 'Kategorien', 'material-symbols:category-outline')->setAction('index'),
         ]);
         if ($aboSubItems) {
             $finanzenItems[] = MenuItem::subMenu('Abo', 'stash:subscription-list-solid')->setSubItems($aboSubItems);
