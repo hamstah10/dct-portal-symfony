@@ -79,3 +79,25 @@ main{padding:20px 16px 0;gap:20px}.layout,.checkout,.login-grid{grid-template-co
 .prose{display:flex;flex-direction:column;gap:12px;color:var(--ink);line-height:1.6}.prose p{margin:0}.prose h3{font-size:18px;margin-top:6px}.prose ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.prose li{display:flex;gap:10px;align-items:flex-start}.prose li .ico{margin-top:4px;color:var(--ok)}
 .pkg-section{display:flex;flex-direction:column;gap:14px;border-top:1px solid var(--line);padding-top:20px}
 .software{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px}.software li{border:1px solid var(--line);background:var(--sunken);padding:14px}.software p{margin:6px 0 0;color:var(--sub);font-size:14px}
+
+.hero-content.with-back{display:grid;grid-template-columns:1fr auto;align-items:start;column-gap:24px}.hero-content.with-back .hero-copy{grid-row:1;grid-column:1}.back-btn{grid-column:2;grid-row:1;align-self:center;min-height:44px;padding:8px 18px;font-size:14px}.back-btn .ico{width:18px;height:18px}
+.primary .ico,.secondary .ico{width:18px;height:18px}
+.pkg-detail{gap:28px}
+.pkg-hero{display:flex;gap:20px;align-items:flex-start;padding:24px;background:linear-gradient(135deg,rgba(189,30,35,.16),rgba(189,30,35,0) 60%),var(--sunken);border:1px solid var(--line);border-left:3px solid var(--red)}
+.pkg-hero-text{display:flex;flex-direction:column;gap:14px;min-width:0}.pkg-hero h2{font-size:30px;line-height:1.15}
+.pkg-icon{display:grid;place-items:center;flex:none;width:60px;height:60px;background:var(--red);color:#fff}.pkg-icon .ico{width:32px;height:32px}.pkg-icon.small{width:44px;height:44px;margin-bottom:4px}.pkg-icon.small .ico{width:24px;height:24px}
+.prose li .ico{color:var(--ok);width:18px;height:18px}
+.software{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.software li{display:flex;gap:14px;align-items:center;transition:border-color .12s}.software li:hover{border-color:var(--line-strong)}
+.sw-icon{display:grid;place-items:center;flex:none;width:42px;height:42px;border:1px solid var(--line-strong);color:var(--red-hover);background:var(--raised)}.sw-icon .ico{width:22px;height:22px}
+.tiers{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;align-items:stretch}
+.tier{position:relative;display:flex;flex-direction:column;gap:18px;padding:24px;background:var(--raised);border:1px solid var(--line);transition:border-color .15s,transform .15s}.tier:hover{border-color:var(--line-strong);transform:translateY(-2px)}
+.tier.best{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 18px 40px -24px rgba(189,30,35,.8)}
+.tier-flag{position:absolute;top:-12px;left:20px;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;background:var(--red);color:#fff;font:700 11px var(--display);letter-spacing:.06em;text-transform:uppercase}.tier-flag .ico{width:13px;height:13px}
+.tier-top{display:flex;gap:12px;align-items:center}.tier-top b{display:block;font:700 20px var(--display);color:var(--strong)}.tier-top small{color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.tier-icon{display:grid;place-items:center;width:44px;height:44px;background:var(--sunken);border:1px solid var(--line-strong);color:var(--red-hover)}.tier-icon .ico{width:22px;height:22px}
+.tier-price{display:flex;align-items:baseline;gap:8px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.tier-price strong{font:700 38px/1 var(--display);color:var(--strong)}.tier-price span{color:var(--sub);font-size:14px}
+.tier ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;flex:1}.tier li{display:flex;gap:10px;align-items:flex-start;font-size:15px}.tier li .ico{width:18px;height:18px;margin-top:2px;color:var(--ok)}
+.trust{display:flex;align-items:center;gap:8px}.trust .ico{color:var(--ok);width:18px;height:18px}
+.pkg-card{gap:10px}.pkg-card .dur{display:flex;align-items:center;gap:8px}.pkg-card .dur .ico{color:var(--red-hover)}
+@media (max-width:760px){.pkg-hero{flex-direction:column;padding:18px}.hero-content.with-back{grid-template-columns:1fr}.back-btn{grid-column:1;grid-row:2;justify-self:start;margin-top:12px}}
+.pkg-card .primary{margin-top:auto}

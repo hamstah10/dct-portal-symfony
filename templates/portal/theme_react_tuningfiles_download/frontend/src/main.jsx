@@ -69,9 +69,9 @@ function App() {
     </div></header>
     <main>
       {session && ready && access && !full && <Stepper current={step}/>}
-      <section className="hero"><div className="hero-content">
+      <section className="hero"><div className={"hero-content"+(session&&page==='book'&&groupFromHash()!=null?' with-back':'')}>
         {session && (demo || (page==='vehicles'&&!full)) && <span className="badge badge-solid">Demo · Beispieldaten</span>}
-        <div className="hero-copy"><h1>{session?HERO[page][0]:HERO.vehicles[0]}</h1><p>{session?HERO[page][1]:'Melde dich mit deinem bestehenden TuningFiles-Kundenkonto an.'}</p></div>
+        {session&&page==='book'&&groupFromHash()!=null&&<a className="secondary back-btn" href="#buchen"><Icon name="back"/> Alle Pakete</a>}<div className="hero-copy"><h1>{session?HERO[page][0]:HERO.vehicles[0]}</h1><p>{session?HERO[page][1]:'Melde dich mit deinem bestehenden TuningFiles-Kundenkonto an.'}</p></div>
       </div></section>
       {!ready && <p className="message" role="status">Portal wird geladen …</p>}
       {ready&&c&&loginNeeded&&<EmailEntry c={c}/>}
@@ -307,21 +307,42 @@ function WidgetPage({c,session,onSession,initial=null}) {
 }
 
 const money=v=>new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'}).format(v);
+const ICONS={
+  package:<><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></>,
+  chip:<><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/><rect x="9.5" y="9.5" width="5" height="5"/></>,
+  calendar:<><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></>,
+  tool:<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4 2.6-2.6Z"/>,
+  sum:<><circle cx="12" cy="12" r="9"/><path d="M15 9.2A3.5 3.5 0 1 0 15 14.8M7.5 11h6M7.5 13h6"/></>,
+  info:<><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></>,
+  check:<path d="M5 12l5 5L20 7"/>,
+  back:<path d="M19 12H5M11 6l-6 6 6 6"/>,
+  arrow:<path d="M5 12h14M13 6l6 6-6 6"/>,
+  star:<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>,
+  shield:<><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></>,
+};
+const Icon=({name,className='ico'})=><svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[name]}</svg>;
+const featureIcon=f=>/^Einrichtung/.test(f)?'tool':/jährlich/.test(f)?'calendar':/^Gesamt/.test(f)?'sum':'check';
+function effectiveMonthly(p) { const m=/Gesamt ([\d.]+,\d\d)/.exec(p.features.join(' ')); const total=m?Number(m[1].replace(/\./g,'').replace(',','.')):null; return total&&p.months?total/p.months:p.monthly; }
+
 function PackageDetail({g,onPick,disabled}) {
+  const eff=g.tiers.map(effectiveMonthly); const best=g.tiers.length>1?eff.indexOf(Math.min(...eff.filter(x=>x!=null))):-1;
+  const blocks=g.blocks.reduce((out,b,i)=>{
+    if(b.type==='li'){const last=out[out.length-1];if(last?.type==='ul'){last.items.push(b.text);return out;}out.push({type:'ul',items:[b.text],key:i});return out;}
+    out.push({...b,key:i});return out;},[]);
   return <div className="pkg-detail">
-    <a className="back" href="#buchen">← Alle Pakete</a>
-    <div className="pkg-head"><h2 className="card-title big">{g.title}</h2>{g.type&&<span className={'badge '+(g.type==='Testpaket'?'badge-amber':'badge-green')}>{g.type}</span>}</div>
-    {g.blocks.length>0&&<div className="prose">{g.blocks.reduce((out,b,i)=>{
-      if(b.type==='li'){const last=out[out.length-1];if(last?.type==='ul'){last.items.push(b.text);return out;}out.push({type:'ul',items:[b.text],key:i});return out;}
-      out.push({...b,key:i});return out;},[]).map(b=>b.type==='ul'?<ul key={b.key}>{b.items.map((t,i)=><li key={i}><Tick/>{t}</li>)}</ul>:b.type==='h'?<h3 key={b.key}>{b.text}</h3>:<p key={b.key}>{b.text}</p>)}</div>}
-    {g.software.length>0&&<div className="pkg-section"><Kicker>Enthaltene Software</Kicker><ul className="software">{g.software.map((x,i)=><li key={i}><b>{x.name}</b>{x.description&&<p>{x.description}</p>}</li>)}</ul></div>}
+    <div className="pkg-hero"><span className="pkg-icon"><Icon name="package"/></span>
+      <div className="pkg-hero-text"><div className="pkg-head"><h2>{g.title}</h2>{g.type&&<span className={'badge '+(g.type==='Testpaket'?'badge-amber':'badge-green')}>{g.type}</span>}</div>
+      {blocks.length>0&&<div className="prose">{blocks.map(b=>b.type==='ul'?<ul key={b.key}>{b.items.map((t,i)=><li key={i}><Icon name="check"/>{t}</li>)}</ul>:b.type==='h'?<h3 key={b.key}>{b.text}</h3>:<p key={b.key}>{b.text}</p>)}</div>}</div></div>
+    {g.software.length>0&&<div className="pkg-section"><Kicker>Enthaltene Software</Kicker><ul className="software">{g.software.map((x,i)=><li key={i}><span className="sw-icon"><Icon name="chip"/></span><span><b>{x.name}</b>{x.description&&<p>{x.description}</p>}</span></li>)}</ul></div>}
     <div className="pkg-section"><Kicker>Laufzeit wählen</Kicker>
-      <div className="packages">{g.tiers.map(p=><article className="package" key={p.id}>
-        <h3>{p.durationLabel||'Laufzeit'}</h3>
-        <strong className="price">{p.priceLabel}</strong>
-        {p.features.length>0&&<ul>{p.features.map((f,i)=><li key={i}><Tick/>{f}</li>)}</ul>}
-        <button className="primary block" type="button" disabled={disabled||!p.bookable} onClick={()=>onPick(p)}>Diese Laufzeit buchen</button>
-      </article>)}</div></div>
+      <div className="tiers">{g.tiers.map((p,i)=><article className={'tier'+(i===best?' best':'')} key={p.id}>
+        {i===best&&<span className="tier-flag"><Icon name="star"/> Bester Monatspreis</span>}
+        <div className="tier-top"><span className="tier-icon"><Icon name="calendar"/></span><div><b>{p.months?p.months+' Monate':'Laufzeit'}</b><small>Laufzeit</small></div></div>
+        <div className="tier-price"><strong>{p.priceLabel.replace(' / Monat','')}</strong><span>pro Monat</span></div>
+        {p.features.length>0&&<ul>{p.features.map((f,k)=><li key={k}><Icon name={featureIcon(f)}/>{f}</li>)}</ul>}
+        <button className="primary block" type="button" disabled={disabled||!p.bookable} onClick={()=>onPick(p)}>Buchen <Icon name="arrow"/></button>
+      </article>)}</div>
+      <p className="hint trust"><Icon name="shield"/> Zahlung bequem auf Rechnung. Freischaltung nach Bestätigung durch unser Team.</p></div>
   </div>;
 }
 function Catalog({c,base}) {
@@ -405,8 +426,7 @@ function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
       <ErrorLine>{problem}</ErrorLine>
       <button className="primary block" onClick={submit} disabled={busy}>{busy?'Wird übermittelt …':'Auf Rechnung buchen'}</button>
       <button className="secondary block" onClick={()=>setSelected(null)} disabled={busy}>Anderes Paket wählen</button></div></div></div>
-  </section> : <><section className="panel"><PanelTitle>Pakete</PanelTitle><div className="pad">
-    <p className="context">Für {session.displayName}</p>
+  </section> : <><section className="panel"><div className="pad">
     {!packages&&!loadProblem&&<p role="status">Pakete werden geladen …</p>}
     <ErrorLine>{loadProblem}</ErrorLine>{loadProblem&&<button className="secondary" onClick={load}>Erneut versuchen</button>}
     {packages?.length===0&&<p>Deine Verwaltung bietet derzeit keine Pakete an.</p>}
@@ -415,11 +435,12 @@ function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
     {groups&&(()=>{const g=groupId!=null?groups.find(x=>x.id===groupId):null;
       if(groupId!=null&&!g)return <><p>Dieses Paket gibt es nicht mehr.</p><a className="secondary" href="#buchen">Alle Pakete</a></>;
       if(g)return <PackageDetail g={g} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>;
-      return <div className="packages">{groups.map(g=>{const from=Math.min(...g.tiers.map(t=>t.monthly??Infinity));return <article className="package" key={g.id}>
-        <h3>{g.title}</h3>{g.type==='Testpaket'&&<span className="badge badge-amber">Testpaket</span>}{g.summary&&<p>{g.summary}</p>}
+      return <div className="packages">{groups.map(g=>{const from=Math.min(...g.tiers.map(t=>t.monthly??Infinity));return <article className="package pkg-card" key={g.id}>
+        <span className="pkg-icon small"><Icon name="package"/></span><h3>{g.title}</h3>{g.type==='Testpaket'&&<span className="badge badge-amber">Testpaket</span>}{g.summary&&<p>{g.summary}</p>}
         {Number.isFinite(from)&&<strong className="price">ab {money(from)} / Monat</strong>}
-        <p className="dur">Laufzeiten: {g.tiers.map(t=>t.months).filter(Boolean).join(', ')} Monate</p>
-        <a className="primary block" href={'#buchen/'+g.id}>Details und buchen</a>
+        <p className="dur"><Icon name="calendar"/> {g.tiers.map(t=>t.months).filter(Boolean).join(' / ')} Monate Laufzeit</p>
+        {g.software.length>0&&<p className="dur"><Icon name="chip"/> {g.software.length} {g.software.length===1?'Software':'Programme'} enthalten</p>}
+        <a className="primary block" href={'#buchen/'+g.id}>Details und buchen <Icon name="arrow"/></a>
       </article>;})}</div>;})()}
   </div></section></>}</div>;
 }
