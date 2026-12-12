@@ -114,6 +114,8 @@ function normalizePackage(p) { return {
   groupId:Number.isInteger(p.groupId)?p.groupId:null,
   months:Number.isInteger(p.months)?p.months:null,
   monthly:typeof p.monthly==='number'?p.monthly:null,
+  yearly:typeof p.yearly==='number'&&p.yearly>0?p.yearly:null,
+  setup:typeof p.setup==='number'?p.setup:0,
 }; }
 export const getPackages = async c => list(await json(c.packages),'packages').map(normalizePackage);
 const str=v=>typeof v==='string'?v:'';

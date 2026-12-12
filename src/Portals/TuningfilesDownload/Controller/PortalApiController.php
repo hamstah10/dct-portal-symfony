@@ -129,7 +129,8 @@ final class PortalApiController extends AbstractController
 
         $payload = json_decode((string) $request->getContent(), true);
         $packageId = is_array($payload) && is_string($payload['packageId'] ?? null) ? $payload['packageId'] : '';
-        [$status, $result] = $this->aboService->book($customer, $packageId);
+        $billing = is_array($payload) && ($payload['billing'] ?? null) === 'yearly' ? 'yearly' : 'monthly';
+        [$status, $result] = $this->aboService->book($customer, $packageId, $billing);
         if (!is_array($result)) {
             return $this->private(['error' => $result], $status);
         }

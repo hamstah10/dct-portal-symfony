@@ -53,6 +53,8 @@ final class PortalAboService
                     'groupId' => $auswahl->getId(),
                     'months' => $staffel->getLaufzeitMonate(),
                     'monthly' => (float) $staffel->getPreisMonatlich(),
+                    'yearly' => (float) $staffel->getPreisJaehrlich() > 0 ? (float) $staffel->getPreisJaehrlich() : null,
+                    'setup' => (float) $staffel->getPreisEinrichtung(),
                     'title' => (string) $auswahl->getName(),
                     'description' => $this->plain($auswahl->getBeschreibung()),
                     'priceLabel' => $this->money($staffel->getPreisMonatlich()) . ' / Monat',
@@ -130,7 +132,7 @@ final class PortalAboService
     /**
      * @return array{0: int, 1: array<string, mixed>|string} HTTP-Status und Buchung oder Fehlermeldung
      */
-    public function book(Kunde $customer, string $packageId): array
+    public function book(Kunde $customer, string $packageId, string $billing = 'monthly'): array
     {
         if (!str_starts_with($packageId, self::PACKAGE_PREFIX) || !ctype_digit(substr($packageId, strlen(self::PACKAGE_PREFIX)))) {
             return [422, 'Unbekanntes Paket.'];
@@ -139,14 +141,18 @@ final class PortalAboService
         if (!$staffel instanceof AboAuswahlPreisstaffel || !$staffel->getAboAuswahl()?->isAktiv()) {
             return [422, 'Dieses Paket kann nicht gebucht werden.'];
         }
+        $yearly = $billing === 'yearly';
+        if ($yearly && (float) $staffel->getPreisJaehrlich() <= 0) {
+            return [422, 'Für diese Laufzeit gibt es keine jährliche Zahlung.'];
+        }
         $start = new \DateTimeImmutable();
         $abo = (new Abo())
             ->setKunde($customer)
             ->setPreisstaffel($staffel)
             ->setLeistungen((string) $staffel->getAboAuswahl()->getName() . ' (' . $this->months($staffel->getLaufzeitMonate()) . ')')
             ->setStatus(self::STATUS_REQUESTED)
-            ->setZahlweise('monatlich')
-            ->setPreis($this->totalPrice($staffel))
+            ->setZahlweise($yearly ? 'jaehrlich' : 'monatlich')
+            ->setPreis($this->totalPrice($staffel, $yearly))
             ->setStartDatum($start)
             ->setEndDatum($start->modify('+' . max(1, $staffel->getLaufzeitMonate()) . ' months'))
             ->setNotizen('Gebucht über buchung.tuningfiles-download.com am ' . $start->format('d.m.Y H:i') . '. Auf Rechnung, Status nach Rechnungsfreigabe auf "aktiv" setzen.');
@@ -215,7 +221,7 @@ final class PortalAboService
             'id' => 'abo-' . $abo->getId(),
             'status' => $status,
             'packageTitle' => (string) $abo->getAboAuswahl()?->getName(),
-            'priceLabel' => $staffel ? $this->money($staffel->getPreisMonatlich()) . ' / Monat' : $this->money($abo->getPreis()),
+            'priceLabel' => $staffel ? $this->money($abo->getZahlweise() === 'jaehrlich' && (float) $staffel->getPreisJaehrlich() > 0 ? $staffel->getPreisJaehrlich() : $staffel->getPreisMonatlich()) . ' / Monat' . ($abo->getZahlweise() === 'jaehrlich' ? ' (jährliche Zahlung)' : '') : $this->money($abo->getPreis()),
             'durationLabel' => $staffel ? $this->months($staffel->getLaufzeitMonate()) . ' Laufzeit' : '',
             'createdAt' => $abo->getCreatedAt()?->format(\DATE_ATOM),
             'validFrom' => $abo->getStartDatum()?->format(\DATE_ATOM),
@@ -230,9 +236,10 @@ final class PortalAboService
         ];
     }
 
-    private function totalPrice(AboAuswahlPreisstaffel $staffel): string
+    private function totalPrice(AboAuswahlPreisstaffel $staffel, bool $yearly = false): string
     {
-        $total = (float) $staffel->getPreisMonatlich() * max(1, $staffel->getLaufzeitMonate()) + (float) $staffel->getPreisEinrichtung();
+        $monthly = $yearly && (float) $staffel->getPreisJaehrlich() > 0 ? (float) $staffel->getPreisJaehrlich() : (float) $staffel->getPreisMonatlich();
+        $total = $monthly * max(1, $staffel->getLaufzeitMonate()) + (float) $staffel->getPreisEinrichtung();
 
         return number_format($total, 2, '.', '');
     }

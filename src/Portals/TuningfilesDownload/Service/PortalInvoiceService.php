@@ -174,7 +174,8 @@ final class PortalInvoiceService
         $months = max(1, $staffel->getLaufzeitMonate());
         $title = (string) $staffel->getAboAuswahl()?->getName();
         $period = sprintf('%s bis %s', $abo->getStartDatum()?->format('d.m.Y'), $abo->getEndDatum()?->format('d.m.Y'));
-        $lineItems = [$this->line(sprintf('%s – Laufzeit %d Monate (%s)', $title, $months, $period), (float) $months, 'Monat', (float) $staffel->getPreisMonatlich())];
+        $yearly = $abo->getZahlweise() === 'jaehrlich' && (float) $staffel->getPreisJaehrlich() > 0;
+        $lineItems = [$this->line(sprintf('%s – Laufzeit %d Monate (%s)%s', $title, $months, $period, $yearly ? ', jährliche Zahlung' : ''), (float) $months, 'Monat', (float) ($yearly ? $staffel->getPreisJaehrlich() : $staffel->getPreisMonatlich()))];
         if ((float) $staffel->getPreisEinrichtung() > 0) {
             $lineItems[] = $this->line(sprintf('%s – Einrichtung', $title), 1.0, 'Pauschal', (float) $staffel->getPreisEinrichtung());
         }

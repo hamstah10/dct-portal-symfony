@@ -101,3 +101,28 @@ main{padding:20px 16px 0;gap:20px}.layout,.checkout,.login-grid{grid-template-co
 .pkg-card{gap:10px}.pkg-card .dur{display:flex;align-items:center;gap:8px}.pkg-card .dur .ico{color:var(--red-hover)}
 @media (max-width:760px){.pkg-hero{flex-direction:column;padding:18px}.hero-content.with-back{grid-template-columns:1fr}.back-btn{grid-column:1;grid-row:2;justify-self:start;margin-top:12px}}
 .pkg-card .primary{margin-top:auto}
+
+.pricing{display:flex;flex-direction:column;align-items:center;gap:28px;width:100%}
+.billing-toggle{display:inline-flex;height:50px;padding:4px;background:var(--sunken);border:1px solid var(--line-strong);gap:4px}
+.billing-toggle button{display:inline-flex;align-items:center;gap:8px;padding:0 22px;background:transparent;border:0;color:var(--sub);font:700 14px var(--display);letter-spacing:.05em;text-transform:uppercase;transition:background .25s,color .25s}
+.billing-toggle button:hover{color:var(--strong)}.billing-toggle button[aria-checked=true]{background:var(--red);color:#fff}.billing-toggle button:active{background:var(--red-press)}
+.save-chip{padding:2px 7px;background:rgba(53,176,106,.18);color:var(--ok);font-size:11px;letter-spacing:.02em}.billing-toggle button[aria-checked=true] .save-chip{background:rgba(255,255,255,.2);color:#fff}
+.pricing-row{display:flex;gap:20px;width:100%;max-width:1200px;justify-content:center;align-items:stretch}
+.pcard{position:relative;flex:1 1 0;min-width:0;max-width:380px;min-height:400px;display:flex;flex-direction:column;gap:16px;padding:28px 24px 24px;background:var(--card);border:1px solid var(--line);transition:background .25s,border-color .25s,transform .25s,box-shadow .25s}
+.pcard:hover{background:var(--raised);transform:translateY(-3px)}.pcard:active{box-shadow:0 10px 30px -12px rgba(0,0,0,.8)}
+.pcard.highlighted{border-color:var(--red);box-shadow:0 0 0 1px var(--red),0 24px 50px -28px rgba(189,30,35,.9)}
+.pcard.unavailable{opacity:.6}
+.pcard-head{display:flex;gap:12px;align-items:center}.pcard-head b{display:block;font:700 20px var(--display);color:var(--strong)}.pcard-head small{color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.pcard-price{display:flex;align-items:baseline;gap:8px;min-height:48px}.pcard-price strong{font:700 44px/1 var(--display);color:var(--strong);transition:opacity .25s}.pcard-price span{color:var(--sub)}.pcard-price .na{font:700 18px var(--display);color:var(--faint)}
+.pcard-sub{margin:-8px 0 0;font-size:13px;color:var(--faint);padding-bottom:14px;border-bottom:1px solid var(--line)}
+.pcard ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:11px;flex:1}.pcard li{display:flex;gap:10px;align-items:flex-start;font-size:15px}.pcard li .ico{width:18px;height:18px;margin-top:2px;color:var(--ok);flex:none}.pcard li.save{color:var(--ok);font-weight:700}
+.pcard .block{margin-top:auto}
+@media (max-width:1024px) and (min-width:768px){.pricing-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.pcard{max-width:none}}
+@media (max-width:767px){.pricing-row{flex-direction:column}.pcard{max-width:none;min-height:0}.billing-toggle button{padding:0 14px}}
+
+.pcard-desc{margin:-4px 0 0;color:var(--sub);font-size:14px}
+.pcard-actions{margin-top:auto;display:flex;flex-direction:column;gap:10px;align-items:center}.pcard-link{color:var(--sub);font:700 13px var(--display);text-transform:uppercase;letter-spacing:.05em}.pcard-link:hover{color:var(--strong)}
+.pricing-row.single .pcard{max-width:520px}
+.layout-access>div:first-child{min-width:0}
+.book-full{display:flex;flex-direction:column;gap:24px;min-width:0}.book-full .checkout{display:grid}
+.pricing-row{flex-wrap:wrap}.pcard{flex:1 1 250px}

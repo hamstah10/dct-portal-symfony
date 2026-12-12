@@ -84,8 +84,7 @@ function App() {
         <aside><SummaryCard c={c} version={version}/></aside></div>}
       {ready && access && session && page==='bookings' && <div className="layout"><div><BookingOverview c={c} demo={demo} version={version}/></div>
         <aside><SummaryCard c={c} version={version} bookLink/></aside></div>}
-      {ready && access && session && page==='book' && <div className="layout layout-access"><Packages key={hash} c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing} groupId={groupFromHash()}/>
-        <aside><SummaryCard c={c} version={version}/></aside></div>}
+      {ready && access && session && page==='book' && <div className="book-full"><Packages key={hash} c={c} session={{...session,demo}} access={access} refreshAccess={refreshAccess} onChoosing={setChoosing} groupId={groupFromHash()}/></div>}
       <footer><span><b>TuningFiles</b> <i>·</i> Kundenportal</span><span>{demo ? 'Fahrzeugdatenbank · DEMO' : 'Fahrzeugdatenbank'}</span></footer>
     </main>
   </>;
@@ -324,8 +323,48 @@ const Icon=({name,className='ico'})=><svg className={className} viewBox="0 0 24 
 const featureIcon=f=>/^Einrichtung/.test(f)?'tool':/jährlich/.test(f)?'calendar':/^Gesamt/.test(f)?'sum':'check';
 function effectiveMonthly(p) { const m=/Gesamt ([\d.]+,\d\d)/.exec(p.features.join(' ')); const total=m?Number(m[1].replace(/\./g,'').replace(',','.')):null; return total&&p.months?total/p.months:p.monthly; }
 
+function TermSwitch({terms,value,onChange}) {
+  if(terms.length<2)return null;
+  return <div className="billing-toggle" role="radiogroup" aria-label="Laufzeit">
+    {terms.map(m=><button key={m} type="button" role="radio" aria-checked={m===value} onClick={()=>onChange(m)}>{m} Monate</button>)}
+  </div>;
+}
+function useTerms(groups) {
+  const terms=[...new Set(groups.flatMap(g=>g.tiers.map(t=>t.months)).filter(Boolean))].sort((a,b)=>a-b);
+  const [term,setTerm]=useState(terms[0]??null);
+  return [terms,term,setTerm];
+}
+function PricingCard({g,p,term,highlighted,disabled,onPick,detailLink=true}) {
+  const total=p?(p.monthly??0)*(p.months||1)+(p.setup||0):null;
+  return <article className={'pcard'+(highlighted?' highlighted':'')+(p?'':' unavailable')}>
+    {highlighted&&<span className="tier-flag"><Icon name="star"/> Bester Monatspreis</span>}
+    <div className="pcard-head"><span className="tier-icon"><Icon name="package"/></span><div><b>{g.title}</b><small>{g.type||'Paket'}</small></div></div>
+    {g.summary&&detailLink&&<p className="pcard-desc">{g.summary}</p>}
+    <div className="pcard-price">{p?<><strong>{money(p.monthly??0)}</strong><span>/ Monat</span></>:<span className="na">Nicht mit {term} Monaten</span>}</div>
+    <p className="pcard-sub">{p?term+' Monate Laufzeit':'Andere Laufzeit wählen'}</p>
+    {p&&<ul>
+      {(p.setup||0)>0&&<li><Icon name="tool"/>Einrichtung einmalig {money(p.setup)}</li>}
+      {p.yearly!=null&&<li><Icon name="calendar"/>Bei jährlicher Zahlung {money(p.yearly)} / Monat</li>}
+      <li><Icon name="sum"/>Gesamt {money(total)} für {p.months} Monate</li>
+      {g.software.length>0&&<li><Icon name="chip"/>{g.software.length===1?g.software[0].name:g.software.length+' Programme enthalten'}</li>}
+    </ul>}
+    <div className="pcard-actions">
+      <button className={(highlighted?'primary':'secondary')+' block'} type="button" disabled={disabled||!p||!p.bookable} onClick={()=>onPick(p)}>Buchen <Icon name="arrow"/></button>
+      {detailLink&&<a className="pcard-link" href={'#buchen/'+g.id}>Details ansehen</a>}
+    </div>
+  </article>;
+}
+function PricingTable({groups,onPick,disabled,detailLink=true}) {
+  const [terms,term,setTerm]=useTerms(groups);
+  const rows=groups.map(g=>({g,p:g.tiers.find(t=>t.months===term)??null}));
+  const eff=rows.map(({p})=>p?((p.monthly??0)*(p.months||1)+(p.setup||0))/(p.months||1):Infinity);
+  const best=rows.length>1?eff.indexOf(Math.min(...eff)):-1;
+  return <div className="pricing">
+    <TermSwitch terms={terms} value={term} onChange={setTerm}/>
+    <div className={'pricing-row'+(rows.length===1?' single':'')}>{rows.map(({g,p},i)=><PricingCard key={g.id} g={g} p={p} term={term} highlighted={i===best&&Number.isFinite(eff[i])} disabled={disabled} onPick={onPick} detailLink={detailLink}/>)}</div>
+  </div>;
+}
 function PackageDetail({g,onPick,disabled}) {
-  const eff=g.tiers.map(effectiveMonthly); const best=g.tiers.length>1?eff.indexOf(Math.min(...eff.filter(x=>x!=null))):-1;
   const blocks=g.blocks.reduce((out,b,i)=>{
     if(b.type==='li'){const last=out[out.length-1];if(last?.type==='ul'){last.items.push(b.text);return out;}out.push({type:'ul',items:[b.text],key:i});return out;}
     out.push({...b,key:i});return out;},[]);
@@ -335,14 +374,8 @@ function PackageDetail({g,onPick,disabled}) {
       {blocks.length>0&&<div className="prose">{blocks.map(b=>b.type==='ul'?<ul key={b.key}>{b.items.map((t,i)=><li key={i}><Icon name="check"/>{t}</li>)}</ul>:b.type==='h'?<h3 key={b.key}>{b.text}</h3>:<p key={b.key}>{b.text}</p>)}</div>}</div></div>
     {g.software.length>0&&<div className="pkg-section"><Kicker>Enthaltene Software</Kicker><ul className="software">{g.software.map((x,i)=><li key={i}><span className="sw-icon"><Icon name="chip"/></span><span><b>{x.name}</b>{x.description&&<p>{x.description}</p>}</span></li>)}</ul></div>}
     <div className="pkg-section"><Kicker>Laufzeit wählen</Kicker>
-      <div className="tiers">{g.tiers.map((p,i)=><article className={'tier'+(i===best?' best':'')} key={p.id}>
-        {i===best&&<span className="tier-flag"><Icon name="star"/> Bester Monatspreis</span>}
-        <div className="tier-top"><span className="tier-icon"><Icon name="calendar"/></span><div><b>{p.months?p.months+' Monate':'Laufzeit'}</b><small>Laufzeit</small></div></div>
-        <div className="tier-price"><strong>{p.priceLabel.replace(' / Monat','')}</strong><span>pro Monat</span></div>
-        {p.features.length>0&&<ul>{p.features.map((f,k)=><li key={k}><Icon name={featureIcon(f)}/>{f}</li>)}</ul>}
-        <button className="primary block" type="button" disabled={disabled||!p.bookable} onClick={()=>onPick(p)}>Buchen <Icon name="arrow"/></button>
-      </article>)}</div>
-      <p className="hint trust"><Icon name="shield"/> Zahlung bequem auf Rechnung. Freischaltung nach Bestätigung durch unser Team.</p></div>
+      <PricingTable groups={[g]} onPick={onPick} disabled={disabled} detailLink={false}/>
+    </div>
   </div>;
 }
 function Catalog({c,base}) {
@@ -407,8 +440,9 @@ function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
     inFlight.current=true; setBusy(true); setProblem('');setNotice('');
     const p=selected;
     try {
-      if(!idem.current.has(p.id)) idem.current.set(p.id,crypto.randomUUID());
-      const result=api.normalizeBooking(await api.book(c,p,session,idem.current.get(p.id)));
+      const ik=p.id+':'+(p.billing||'monthly');
+      if(!idem.current.has(ik)) idem.current.set(ik,crypto.randomUUID());
+      const result=api.normalizeBooking(await api.book(c,p,session,idem.current.get(ik)));
       if(!['pending','active'].includes(result?.status)) throw new Error('Die API hat die Buchung nicht bestätigt.');
       setSelected(null);setReceipt(result);setHistoryVersion(v=>v+1);setNotice(session.demo?'Demo-Buchung bestätigt. Es wurde keine echte Buchung ausgelöst.':'Buchung bestätigt.');
       try{await refreshAccess();}catch{setProblem('Der Zugangsstatus konnte nicht aktualisiert werden. Bitte lade die Seite neu.');}
@@ -435,13 +469,7 @@ function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
     {groups&&(()=>{const g=groupId!=null?groups.find(x=>x.id===groupId):null;
       if(groupId!=null&&!g)return <><p>Dieses Paket gibt es nicht mehr.</p><a className="secondary" href="#buchen">Alle Pakete</a></>;
       if(g)return <PackageDetail g={g} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>;
-      return <div className="packages">{groups.map(g=>{const from=Math.min(...g.tiers.map(t=>t.monthly??Infinity));return <article className="package pkg-card" key={g.id}>
-        <span className="pkg-icon small"><Icon name="package"/></span><h3>{g.title}</h3>{g.type==='Testpaket'&&<span className="badge badge-amber">Testpaket</span>}{g.summary&&<p>{g.summary}</p>}
-        {Number.isFinite(from)&&<strong className="price">ab {money(from)} / Monat</strong>}
-        <p className="dur"><Icon name="calendar"/> {g.tiers.map(t=>t.months).filter(Boolean).join(' / ')} Monate Laufzeit</p>
-        {g.software.length>0&&<p className="dur"><Icon name="chip"/> {g.software.length} {g.software.length===1?'Software':'Programme'} enthalten</p>}
-        <a className="primary block" href={'#buchen/'+g.id}>Details und buchen <Icon name="arrow"/></a>
-      </article>;})}</div>;})()}
+      return <PricingTable groups={groups} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>;})()}
   </div></section></>}</div>;
 }
 function InvoiceActions({booking,demo}) {
