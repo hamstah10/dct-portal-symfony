@@ -238,6 +238,7 @@ final class AdminPageRegistry
             self::routeKey('admin_abo_statistics') => 'Finanzen / Abo / Statistik',
             self::crudKey(\App\Controller\Admin\AboCrudController::class) => 'Finanzen / Abo / Aktiv',
             self::crudKey(\App\Controller\Admin\AboAuswahlCrudController::class) => 'Finanzen / Abo / Erstellen',
+            self::crudKey(\App\Controller\Admin\AboKategorieCrudController::class) => 'Finanzen / Abo / Kategorien',
             self::crudKey(\App\Controller\Admin\ZahlungsartCrudController::class) => 'Finanzen / Zahlungsarten',
             self::routeKey('admin_lexoffice') => 'Finanzen / Lexoffice',
 

@@ -1,0 +1,13 @@
+{
+  "session": "/api/portal/session",
+  "packages": "/api/portal/pakete",
+  "access": "/api/portal/zugang",
+  "bookings": "/api/portal/buchungen",
+  "vehicleBase": "/api/portal/fahrzeuge",
+  "loginRequest": "/api/portal/anmeldelink",
+  "demoVehicleBase": "/api/portal/demo-fahrzeuge",
+  "configurationOrigins": [],
+  "widget": "/api/portal/widgets",
+  "password": "/api/portal/passwort",
+  "passwordLogin": "/api/portal/passwort-anmeldung"
+}
