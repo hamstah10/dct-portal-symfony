@@ -317,15 +317,68 @@ const ICONS={
   back:<path d="M19 12H5M11 6l-6 6 6 6"/>,
   arrow:<path d="M5 12h14M13 6l6 6-6 6"/>,
   star:<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>,
+  filter:<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4"/>,
   shield:<><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></>,
 };
 const Icon=({name,className='ico'})=><svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{ICONS[name]}</svg>;
 const featureIcon=f=>/^Einrichtung/.test(f)?'tool':/jährlich/.test(f)?'calendar':/^Gesamt/.test(f)?'sum':'check';
 function effectiveMonthly(p) { const m=/Gesamt ([\d.]+,\d\d)/.exec(p.features.join(' ')); const total=m?Number(m[1].replace(/\./g,'').replace(',','.')):null; return total&&p.months?total/p.months:p.monthly; }
 
+function PlanFinder({groups,onPick,disabled}) {
+  const [terms,term,setTerm]=useTerms(groups);
+  const [need,setNeed]=useState(()=>new Set());
+  const cols=groups.map(g=>{const p=g.tiers.find(t=>t.months===term)??null;
+    const feats=new Set([...g.software.map(x=>'sw:'+x.name),...g.blocks.filter(b=>b.type==='li').map(b=>'li:'+b.text)]);
+    const total=p?(p.total??(p.monthly??0)*(p.months||1)+(p.setup||0)):null;
+    return {g,p,feats,total,eff:p?total/(p.months||1):Infinity};});
+  const rows=[
+    {title:'Enthaltene Software',items:[...new Set(groups.flatMap(g=>g.software.map(x=>x.name)))].map(n=>({key:'sw:'+n,label:n}))},
+    {title:'Leistungen',items:[...new Set(groups.flatMap(g=>g.blocks.filter(b=>b.type==='li').map(b=>b.text)))].map(t=>({key:'li:'+t,label:t}))},
+  ].filter(r=>r.items.length>0);
+  const fits=cols.filter(c=>c.p&&[...need].every(k=>c.feats.has(k)));
+  const best=fits.length?fits.reduce((a,b)=>b.eff<a.eff?b:a):null;
+  const toggle=k=>setNeed(prev=>{const n=new Set(prev);n.has(k)?n.delete(k):n.add(k);return n;});
+  const pick=c=>onPick(c.p);
+  const cls=c=>'pf-col'+(c===best?' best':'');
+  return <div className="pricing">
+    <TermSwitch terms={terms} value={term} onChange={setTerm} deals={Object.fromEntries(terms.map(m=>[m,groups.some(g=>g.tiers.some(t=>t.months===m&&t.discount))?(groups.flatMap(g=>g.tiers).find(t=>t.months===m&&t.discount)?.discount.type==='months'?'Gratis-Monate':'Rabatt'):null]))}/>
+    <div className="pf">
+      <div className="pf-summary"><span className="pf-sum-icon"><Icon name="filter"/></span>
+        <div>{best?<><b>{need.size?`${best.g.title} erfüllt alle ${need.size} Anforderungen`:`Unsere Empfehlung: ${best.g.title}`} · {money(best.p.monthlyAfterDiscount??best.p.monthly??0)} / Monat</b><span>{need.size?'Der günstigste Preis für deine Auswahl.':'Wähle unten aus, was du brauchst. Wir finden das passende Paket.'}</span></>
+          :<><b>Kein Paket erfüllt alle {need.size} Anforderungen</b><span>Entferne einen Haken oder wähle eine andere Laufzeit.</span></>}</div>
+        {need.size>0&&<button type="button" className="pf-clear" onClick={()=>setNeed(new Set())}>Zurücksetzen</button>}</div>
+      <div className="pf-scroll"><table className="pf-table" style={{'--cols':cols.length}}>
+        <thead><tr><th className="pf-need"><b>Ich brauche</b><small>{need.size} ausgewählt</small></th>
+          {cols.map(c=><th key={c.g.id} className={cls(c)}>
+            {c===best&&<span className="pf-flag">Beste Wahl</span>}
+            {c.p?.discount&&<span className="pf-deal">{c.p.discount.label}</span>}
+            <span className="pf-name">{c.g.title}</span>
+            {c.p?<span className="pf-price">{c.p.discount?.type==='percent'&&<s>{money(c.p.monthly)}</s>}<strong>{money(c.p.monthlyAfterDiscount??c.p.monthly??0)}</strong><small>/ Monat</small></span>:<span className="pf-na">nicht mit {term} Monaten</span>}
+          </th>)}</tr></thead>
+        <tbody>
+          {rows.map(r=><React.Fragment key={r.title}>
+            <tr className="pf-sec"><td colSpan={cols.length+1}>{r.title}</td></tr>
+            {r.items.map(it=><tr key={it.key} className={need.has(it.key)?'on':''}>
+              <td className="pf-need"><label><input type="checkbox" checked={need.has(it.key)} onChange={()=>toggle(it.key)}/><span>{it.label}</span></label></td>
+              {cols.map(c=><td key={c.g.id} className={cls(c)}>{c.feats.has(it.key)?<span className="pf-yes"><Icon name="check"/></span>:<span className="pf-no">×</span>}</td>)}
+            </tr>)}
+          </React.Fragment>)}
+          <tr className="pf-sec"><td colSpan={cols.length+1}>Kosten · {term} Monate</td></tr>
+          <tr><td className="pf-need pf-label">Einrichtung einmalig</td>{cols.map(c=><td key={c.g.id} className={cls(c)}>{c.p?money(c.p.setup||0):'–'}</td>)}</tr>
+          <tr><td className="pf-need pf-label">Gesamt</td>{cols.map(c=>{const full=c.p?(c.p.monthly??0)*(c.p.months||1)+(c.p.setup||0):0;return <td key={c.g.id} className={cls(c)}>{c.p?<>{c.p.discount&&full>c.total&&<s className="was-inline">{money(full)}</s>}<b>{money(c.total)}</b></>:'–'}</td>;})}</tr>
+        </tbody>
+        <tfoot><tr><td className="pf-need pf-label">Dein nächster Schritt</td>
+          {cols.map(c=><td key={c.g.id} className={cls(c)}>
+            <button type="button" className={(c===best?'primary':'secondary')+' block'} disabled={disabled||!c.p||!c.p.bookable} onClick={()=>pick(c)}>Buchen</button>
+            <a className="pcard-link" href={'#buchen/'+c.g.id}>Details</a></td>)}</tr></tfoot>
+      </table></div>
+    </div>
+    <p className="hint trust"><Icon name="shield"/> Jährliche Zahlung auf Rechnung. Preise netto zzgl. MwSt.</p>
+  </div>;
+}
 function CategoryTabs({groups,children}) {
   const cats=[...new Map(groups.filter(g=>g.category).map(g=>[g.category.id,g.category])).values()].sort((a,b)=>a.sort-b.sort||a.name.localeCompare(b.name));
-  const [cat,setCat]=useState('all');
+  const [cat,setCat]=useState(()=>cats[0]?.id??'all');
   if(cats.length===0)return children(groups);
   const hasOther=groups.some(g=>!g.category);
   const shown=cat==='all'?groups:cat==='other'?groups.filter(g=>!g.category):groups.filter(g=>g.category?.id===cat);
@@ -490,7 +543,7 @@ function Packages({c,session,access,refreshAccess,onChoosing,groupId=null}) {
     {groups&&(()=>{const g=groupId!=null?groups.find(x=>x.id===groupId):null;
       if(groupId!=null&&!g)return <><p>Dieses Paket gibt es nicht mehr.</p><a className="secondary" href="#buchen">Alle Pakete</a></>;
       if(g)return <PackageDetail g={g} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>;
-      return <CategoryTabs groups={groups}>{shown=><PricingTable key={shown.map(g=>g.id).join()} groups={shown} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>}</CategoryTabs>;})()}
+      return <CategoryTabs groups={groups}>{shown=><PlanFinder key={shown.map(g=>g.id).join()} groups={shown} disabled={!session.csrfToken||busy} onPick={p=>{setSelected(p);setProblem('');setReceipt(null);setNotice('');window.scrollTo(0,0);}}/>}</CategoryTabs>;})()}
   </div></section></>}</div>;
 }
 function InvoiceActions({booking,demo}) {
